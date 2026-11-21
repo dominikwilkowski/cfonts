@@ -262,7 +262,14 @@ impl<'a> Man<'a> {
 	// Adding description
 	fn description(&mut self) {
 		self.page.push_str(".SH DESCRIPTION\n");
-		// TODO
+		let mut line = self.docs.description.iter().peekable();
+		while let Some(text) = line.next() {
+			self.parse_insert(text);
+			self.page.push('\n');
+			if line.peek().is_some() {
+				self.page.push_str(".br\n");
+			}
+		}
 	}
 
 	// Adding options
@@ -397,5 +404,13 @@ mod tests {
 			man.page,
 			".SH SYNOPSIS\n.nf\n\\fBcfonts\\fR <\\fItext\\fR> [\\fIoptions\\fR]\n\\fBcfonts\\fR \\fB\\-\\-help\\fR\n.fi\n"
 		);
+	}
+
+	#[test]
+	fn description_breaks_between_its_lines_and_not_after_the_last() {
+		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		man.description();
+
+		assert_eq!(man.page, ".SH DESCRIPTION\nRender text\n.br\nUse \\fB\\-\\-next\\fR for another block\n");
 	}
 }
