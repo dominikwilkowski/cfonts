@@ -41,7 +41,7 @@ web-sys = { version = "0.3", optional = true, features = ["console"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
-windows-version = "0.100"
+windows-version = "0.101"
 
 [dev-dependencies]
 # the component tests render to a string the way a server does, dioxus through its own renderer

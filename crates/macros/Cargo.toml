@@ -13,4 +13,4 @@ repository.workspace = true
 proc-macro = true
 
 [dev-dependencies]
-trybuild = "1.0.122"
+trybuild = "1.0.126"
