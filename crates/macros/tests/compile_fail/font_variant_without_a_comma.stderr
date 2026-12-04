@@ -1,0 +1,5 @@
+error: font!: expected `,` between settings, found `name`
+ --> tests/compile_fail/font_variant_without_a_comma.rs:5:20
+  |
+5 |         font: Font::Tiny name: "tiny",
+  |                          ^^^^

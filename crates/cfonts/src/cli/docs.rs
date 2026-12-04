@@ -8,13 +8,20 @@
 //!
 //! The settings and their markers are listed in `crates/macros/src/cli/source.rs`
 //! The options stand in the order of [`Args`](crate::cli::Args), which is the order the help prints them in
-//! A list of `values` that names the variants of an enum is written out here, since a macro cannot read the enum,
-//! and a test below holds every such list to its enum
+//! A list of `values` names the const that holds its names, such as `Font::NAMES`, so the docs hold no copy of a name
+//! The macro cannot read that const, so it leaves a slot in the screen and the compiler writes the names in:
+//! a path that names no list of names, or a list that breaks a rule of the help, fails the build at that path
 //!
 //! what it expands to:
 //! ```skip
-//! pub(crate) const HELP_STYLED: &str = "…";                    // the help string with ANSI escape sequences
-//! pub(crate) const HELP_PLAIN: &str = "…";                     // ^ same but without styling for the NO_COLOR case
+//! mod fill { … }                                               // fills a screen with the names of its lists
+//! use fill::Screen;
+//! const STYLED: Screen = …;                                    // the styled screen, a slot where each list goes
+//! const STYLED_BYTES: [u8; STYLED.length()] = STYLED.filled(); // ^ with the names in, filled while cfonts compiles
+//! pub(crate) const HELP_STYLED: &str = …;                      // the help string with ANSI escape sequences
+//! const PLAIN: Screen = …;                                     // the same three without styling
+//! const PLAIN_BYTES: [u8; PLAIN.length()] = PLAIN.filled();
+//! pub(crate) const HELP_PLAIN: &str = …;                       // ^ same but without styling for the NO_COLOR case
 //! impl crate::cli::Args {
 //!     pub(crate) fn parse(input: &str) -> Option<(Self, bool)> // the option, and whether it takes a value
 //!     pub(crate) fn help(self, colored: bool) -> &'static str  // a slice of the screen string
@@ -23,8 +30,12 @@
 //!
 //! #[cfg(test)]
 //! pub(crate) const MAN: &str = "…";                            // help in roff format as test against the existing `cfonts.1` man page
+//!
+//! const VALUE_NAMES: [&[&str]; 5] = [&Align::NAMES, …];        // the names of every list, by the paths below
+//! const _: () = (PLAIN).check(0, 80);                          // one per list, the rules on its names
 //! ```
 
+use crate::{Align, Background, Color, Font, Text, Valign};
 use cfonts_macros::cli_docs;
 
 cli_docs! {
@@ -55,7 +66,7 @@ cli_docs! {
 			title: "Align the output horizontally",
 			scope: ["This will apply globally"],
 			description: ["The output aligns within the width of your terminal"],
-			values: ["left", "center", "right"],
+			values: Align::NAMES,
 			examples: [
 				"cfonts hello --align center",
 				"cfonts hello --align right --font tiny",
@@ -69,7 +80,7 @@ cli_docs! {
 				"Blocks of different heights on one line meet at their top,",
 				"their middle or their bottom row",
 			],
-			values: ["top", "middle", "bottom"],
+			values: Valign::NAMES,
 			examples: [
 				r#"cfonts Big --font block --next " small" --font tiny --valign bottom"#,
 				r#"cfonts --valign middle Big --next " small" --font console"#,
@@ -155,13 +166,7 @@ cli_docs! {
 			title: "Set the font",
 			scope: ["Applies to the current text block"],
 			description: ["Every block can use its own font"],
-			values: [
-				"block", "board", "braille", "bridge", "bubble",
-				"chrome", "dense", "depth", "edge", "3d",
-				"frost", "grid", "huge", "neat", "pallet",
-				"retro", "shade", "simple", "simpleblock", "slick",
-				"thin", "tiny", "vision", "wire", "console",
-			],
+			values: Font::NAMES,
 			examples: [
 				"cfonts hello --font chrome",
 				r#"cfonts hello --font tiny --next " world" --font block"#,
@@ -182,12 +187,7 @@ cli_docs! {
 				"A block with its own colors keeps them, a gradient set for",
 				"all blocks steps over its columns and carries on after it",
 			],
-			values: [
-				"system", "black", "red", "green", "yellow",
-				"blue", "magenta", "cyan", "white", "gray",
-				"redbright", "greenbright", "yellowbright", "bluebright", "magentabright",
-				"cyanbright", "whitebright", "candy",
-			],
+			values: Color::<Text>::NAMES,
 			examples: [
 				"cfonts hello --colors red,blue",
 				"cfonts hello --colors red-blue",
@@ -206,12 +206,7 @@ cli_docs! {
 				"`red-blue`       = a gradient background from the top downwards",
 				"`red:blue:green` = a transition background through every stop",
 			],
-			values: [
-				"system", "black", "red", "green", "yellow",
-				"blue", "magenta", "cyan", "white", "gray",
-				"redbright", "greenbright", "yellowbright", "bluebright", "magentabright",
-				"cyanbright", "whitebright",
-			],
+			values: Color::<Background>::NAMES,
 			examples: [
 				"cfonts hello --background blue",
 				r##"cfonts hello --background "#222222""##,
@@ -349,7 +344,6 @@ mod tests {
 
 	use super::*;
 	use crate::{
-		Align, Background, Color, Font, Text, Valign,
 		cli::{
 			Args, CliBlockOptions, PROMPT_COLORED, PROMPT_PLAIN, ParseError, ParseState, VERSION,
 			cli_parser::helpers::strip_styling,
@@ -389,13 +383,6 @@ mod tests {
 		(Args::Demo, "demo", &["d"]),
 		(Args::Help, "help", &["h"]),
 	];
-
-	/// A list of names the way the help lays it out: five per line, the lines on the value indent
-	fn listed(names: &[&str]) -> String {
-		let lines: Vec<String> = names.chunks(5).map(|line| line.join(", ")).collect();
-
-		format!("Possible arguments:\n    {}\n", lines.join(",\n    "))
-	}
 
 	// HELP_STYLED, HELP_PLAIN
 
@@ -488,16 +475,6 @@ mod tests {
 		for argument in Args::ALL {
 			assert_eq!(strip_styling(argument.help(true)), argument.help(false), "{argument:?}");
 		}
-	}
-
-	#[test]
-	fn the_values_written_out_are_the_names_of_their_enums() {
-		// a macro cannot read an enum, so the names are typed into the docs and held to the enums here
-		assert!(Args::Align.help(false).contains(&listed(&Align::NAMES)));
-		assert!(Args::Valign.help(false).contains(&listed(&Valign::NAMES)));
-		assert!(Args::Font.help(false).contains(&listed(&Font::NAMES)));
-		assert!(Args::Color.help(false).contains(&listed(&Color::<Text>::NAMES)));
-		assert!(Args::Background.help(false).contains(&listed(&Color::<Background>::NAMES)));
 	}
 
 	#[test]

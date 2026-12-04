@@ -107,7 +107,7 @@ pub fn font(input: TokenStream) -> TokenStream {
 ///             flags: ["align", "a"],
 ///             title: "Align the output horizontally",
 ///             scope: ["This will apply globally"],
-///             values: ["left", "center", "right"],
+///             values: Align::NAMES,
 ///             examples: ["cfonts hello --align center"],
 ///         },
 ///     },
@@ -123,8 +123,14 @@ pub fn font(input: TokenStream) -> TokenStream {
 /// expands to:
 ///
 /// ```ignore
-/// pub(crate) const HELP_STYLED: &str = "…";
-/// pub(crate) const HELP_PLAIN: &str = "…";
+/// mod fill { … }
+/// use fill::Screen;
+/// const STYLED: Screen = Screen { text: "…", slots: &[…], lists: &VALUE_NAMES, … };
+/// const STYLED_BYTES: [u8; STYLED.length()] = STYLED.filled();
+/// pub(crate) const HELP_STYLED: &str = Screen::text(&STYLED_BYTES);
+/// const PLAIN: Screen = Screen { text: "…", slots: &[…], lists: &VALUE_NAMES, … };
+/// const PLAIN_BYTES: [u8; PLAIN.length()] = PLAIN.filled();
+/// pub(crate) const HELP_PLAIN: &str = Screen::text(&PLAIN_BYTES);
 ///
 /// impl crate::cli::Args {
 ///     pub(crate) fn parse(input: &str) -> Option<(Self, bool)> { … }
@@ -135,16 +141,25 @@ pub fn font(input: TokenStream) -> TokenStream {
 ///
 /// #[cfg(test)]
 /// pub(crate) const MAN: &str = "…";
+///
+/// const VALUE_NAMES: [&[&str]; 1] = [&Align::NAMES];
+/// const _: () = (PLAIN).check(0, 80);
 /// ```
 ///
 /// The two help constants are the whole help screen below the banner
+/// A list of `values` names the const that holds its names, which no macro can read,
+/// so a screen is laid out with a slot for every list and `fill` writes the names in when the crate compiles
+/// The path of that const goes into the items token for token: a path that names no list of names
+/// is the compiler's own error at that path in the docs, and so is a list that breaks a rule of the help
 /// `parse` answers a flag spelling with its option and whether that option takes a value
 /// `help` is one option's block cut out of the screen string,
 /// `Display` prints an option's long name
 /// `MAN` is the man page as roff with a slot for the version and one for the date, test builds alone carry it
 ///
-/// The settings and their grammar are listed in `cli/source.rs`, the rules in `cli/checks.rs` the roff writer is `cli/man.rs`
-/// A broken rule turns into a `compile_error!` at the text or option breaking it,
+/// The settings and their grammar are listed in `cli/source.rs`, the rules on the words in `cli/checks.rs`,
+/// the rules on the names of a list in `cli/fill.rs`, the roff writer is `cli/man.rs`
+/// A broken rule on the words turns into a `compile_error!` at the text or option breaking it,
+/// a broken rule on the names of a list stops the build at the path of that list,
 /// a page the roff writer cannot write is reported at the macro call
 #[proc_macro]
 pub fn cli_docs(input: TokenStream) -> TokenStream {
@@ -152,12 +167,19 @@ pub fn cli_docs(input: TokenStream) -> TokenStream {
 	let compiled = Docs::read(input).and_then(|(docs, spans)| {
 		Rules::run(&docs)
 			.and_then(|()| Expansion::write(&docs))
+			.map(|items| (items, Expansion::names(&docs, &spans)))
 			.map_err(|problem| CompileError::new(problem.message, spans.of(problem.place)))
 	});
 
 	match compiled {
-		// the items print string literals, numbers and the variants' own identifiers back, all of which lex
-		Ok(items) => items.parse().expect("the docs items always lex"),
+		// the items print string literals, numbers, the variants' own identifiers and the source of `fill` back,
+		// all of which lex, and the names of the listed values follow, their paths the very tokens the docs wrote
+		Ok((items, names)) => {
+			let mut items: TokenStream = items.parse().expect("the docs items always lex");
+			items.extend(names);
+
+			items
+		}
 		Err(error) => error.prefixed("cli_docs!: ").into_tokens(),
 	}
 }

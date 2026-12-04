@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between the settings of an option, found `examples`
+  --> tests/compile_fail/cli_docs_values_without_a_comma.rs:13:4
+   |
+13 |             examples: ["fixture hello --align center"],
+   |             ^^^^^^^^

@@ -2,6 +2,9 @@
 //!
 //! Section titles sit on the margin, their lines on the help indent, values and continued commands one indent deeper
 //! Every option is one block, and the screen remembers where each block sits so an error message can quote it
+//!
+//! The names of a list of values are not written here, the macro cannot read the const that holds them
+//! A list leaves a slot in the screen, and cfonts writes its names in while it compiles, see `fill.rs`
 
 use std::ops::Range;
 
@@ -29,8 +32,9 @@ const EXAMPLES: &str = "EXAMPLES";
 const VALUES_LABEL: &str = "Possible arguments:";
 const EXAMPLES_LABEL: &str = "Examples:";
 
-/// How many names one line of a value list holds
+/// How many names one line of a value list holds, and what parts two names on a line
 const NAMES_PER_LINE: usize = 5;
+const NAMES_COMMA: &str = ", ";
 
 /// Bold and underline, each with the code that ends it alone, and italic, which the reset below ends
 const BOLD: &str = "\x1B[1m";
@@ -55,12 +59,34 @@ pub(crate) struct Origin {
 }
 
 /// One rendered help screen, where each option's block sits in it, in the order of the options,
-/// and where every text, flag line and value name starts, so a rule about a line can blame what wrote it
+/// and where every text and flag line starts, so a rule about a line can blame what wrote it
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Screen {
 	pub(crate) text: String,
 	pub(crate) blocks: Vec<Range<usize>>,
 	pub(crate) origins: Vec<Origin>,
+
+	/// The byte each list of names goes in at, in the order of the options, the text holds none of the names
+	pub(crate) slots: Vec<usize>,
+
+	/// Whether the screen carries its style codes
+	pub(crate) styled: bool,
+}
+
+impl Screen {
+	/// The screen as cfonts fills it: the source of a `Screen` of `fill.rs` that holds the text, the slots
+	/// and the way this screen writes a name, and reads the names of its lists from `lists`
+	pub(crate) fn source(&self, lists: &str) -> String {
+		let [open, close] = if self.styled { [INPUT, INPUT_END] } else { [""; 2] };
+		// where a line is full the comma gives its blank up for the lead of the next line
+		let wrap = format!("{}{VALUE_LEAD}", NAMES_COMMA.trim_end());
+
+		format!(
+			"Screen {{ text: {:?}, slots: &{:?}, lists: {lists}, open: {open:?}, close: {close:?}, \
+			 comma: {NAMES_COMMA:?}, wrap: {wrap:?}, per_line: {NAMES_PER_LINE} }}",
+			self.text, self.slots
+		)
+	}
 }
 
 /// The help screen as it is written, section by section
@@ -69,12 +95,13 @@ pub(crate) struct Help<'a> {
 	styled: bool,
 	text: String,
 	origins: Vec<Origin>,
+	slots: Vec<usize>,
 }
 
 impl<'a> Help<'a> {
 	/// Renders the screen below the banner, with its style codes or without any
 	pub(crate) fn screen(docs: &'a Docs, styled: bool) -> Screen {
-		let mut help = Self { docs, styled, text: String::new(), origins: Vec::new() };
+		let mut help = Self { docs, styled, text: String::new(), origins: Vec::new(), slots: Vec::new() };
 
 		help.head();
 		let blocks = docs
@@ -92,7 +119,7 @@ impl<'a> Help<'a> {
 		help.environment();
 		help.examples();
 
-		Screen { text: help.text, blocks, origins: help.origins }
+		Screen { text: help.text, blocks, origins: help.origins, slots: help.slots, styled }
 	}
 
 	/// Remembers that what was written at `place` starts here
@@ -231,21 +258,12 @@ impl<'a> Help<'a> {
 		}
 	}
 
-	/// What an option takes: its names five per line, every one an input, or its line of sample values
+	/// What an option takes: the slot its names go into, which cfonts fills, or its line of sample values
 	fn values(&mut self, values: &Values) {
 		match values {
 			Values::None => {}
 			Values::Free(text) => self.words(text),
-			Values::Names(names, place) => {
-				for (index, name) in names.iter().enumerate() {
-					if index > 0 {
-						self.text.push(',');
-						self.text.push_str(if index % NAMES_PER_LINE == 0 { VALUE_LEAD } else { " " });
-					}
-					self.origin(*place);
-					self.input("", name);
-				}
-			}
+			Values::Names(..) => self.slots.push(self.text.len()),
 		}
 	}
 
@@ -317,7 +335,7 @@ mod tests {
 			 DESCRIPTION\n\x20 Render text\n\x20 Use --next for another block\n\n\
 			 OPTIONS\n\
 			 \x20 Align the output\n\x20 --align, -a\n\x20 This will apply globally\n\x20 0 is no alignment\n\
-			 \x20 Possible arguments:\n\x20   left, center, right\n\
+			 \x20 Possible arguments:\n\x20   \n\
 			 \x20 Examples:\n\x20   $ cfonts hello --align center\n\x20   $ cfonts hi --align right\n\n\
 			 \x20 Print the version and exit\n\x20 --version, -v, -V\n\x20 Examples:\n\x20   $ cfonts --version\n\n\
 			 ENVIRONMENT\n\x20 FORCE_COLOR\n\x20   Override NO_COLOR\n\x20     TERM, CI\n\n\
@@ -329,7 +347,7 @@ mod tests {
 	#[test]
 	fn a_styled_option_block_carries_every_code_in_its_place() {
 		// the title bold, every flag an input, the scope in italics, an input inside it ending only its own colors,
-		// every name of the values an input with bare separators, and the prompt sign bold
+		// nothing where the names of the values go, and the prompt sign bold
 		let screen = Help::screen(&Docs::fixture(), true);
 		let block = &screen.text[screen.blocks[0].clone()];
 
@@ -341,7 +359,7 @@ mod tests {
 				 \n  {ITALIC}This will apply globally{RESET}\
 				 \n  {INPUT}0{INPUT_END} is no alignment\
 				 \n  Possible arguments:\
-				 \n    {INPUT}left{INPUT_END}, {INPUT}center{INPUT_END}, {INPUT}right{INPUT_END}\
+				 \n    \
 				 \n  Examples:\
 				 \n    {BOLD}${RESET} cfonts hello --align center\
 				 \n    {BOLD}${RESET} cfonts hi --align right"
@@ -390,11 +408,10 @@ mod tests {
 	}
 
 	#[test]
-	fn the_screen_remembers_where_every_text_flag_line_and_name_starts() {
+	fn the_screen_remembers_where_every_text_and_flag_line_starts() {
 		let mut docs = Docs::fixture();
 		docs.options[0].place = 3;
 		docs.options[0].description = vec![Text::read("`0` is no alignment", Marks::All, 4).expect("the backticks close")];
-		docs.options[0].values = Values::Names(["left", "center"].map(String::from).to_vec(), 5);
 
 		for styled in [true, false] {
 			let screen = Help::screen(&docs, styled);
@@ -409,18 +426,58 @@ mod tests {
 
 			assert_eq!(starts(3), ["--align"]);
 			assert_eq!(starts(4), ["0 is no"]);
-			assert_eq!(starts(5), ["left, c", "center\n"]);
 		}
 	}
 
 	#[test]
-	fn a_value_list_breaks_after_every_fifth_name() {
+	fn a_list_of_names_leaves_a_slot_behind_the_lead_of_a_value() {
 		let mut docs = Docs::fixture();
-		docs.options[0].values = Values::Names(["a", "b", "c", "d", "e", "f"].map(String::from).to_vec(), 0);
+		docs.options[1].values = Values::Names(1, 0);
 
-		let screen = Help::screen(&docs, false);
+		for styled in [true, false] {
+			let screen = Help::screen(&docs, styled);
 
-		assert!(screen.text.contains("  Possible arguments:\n    a, b, c, d, e,\n    f\n"), "{}", screen.text);
+			// one slot for every list, in the order of the options, each inside the block of its option
+			assert_eq!(screen.slots.len(), 2);
+			for (slot, block) in screen.slots.iter().zip(&screen.blocks) {
+				assert!(block.contains(slot), "{slot} in {block:?}");
+				assert!(screen.text[..*slot].ends_with("Possible arguments:\n    "));
+				assert!(screen.text[*slot..].starts_with("\n  Examples:"));
+			}
+		}
+	}
+
+	#[test]
+	fn an_option_that_lists_no_names_leaves_no_slot() {
+		let mut docs = Docs::fixture();
+		docs.options[0].values =
+			Values::Free(Text::read("`0`, `10`, `20`...", Marks::All, 0).expect("the backticks close"));
+
+		assert!(Help::screen(&docs, false).slots.is_empty());
+	}
+
+	#[test]
+	fn a_screen_tells_cfonts_its_text_its_slots_and_the_way_it_writes_a_name() {
+		let plain = Help::screen(&Docs::fixture(), false);
+		let styled = Help::screen(&Docs::fixture(), true);
+
+		assert_eq!(
+			plain.source("&LISTS"),
+			format!(
+				"Screen {{ text: {:?}, slots: &{:?}, lists: &LISTS, open: \"\", close: \"\", \
+				 comma: \", \", wrap: \",\\n    \", per_line: 5 }}",
+				plain.text, plain.slots
+			)
+		);
+		// a styled screen sets a name between the codes of an input, the comma and the line break stay bare
+		assert_eq!(
+			styled.source("&LISTS"),
+			format!(
+				"Screen {{ text: {:?}, slots: &{:?}, lists: &LISTS, open: {INPUT:?}, close: {INPUT_END:?}, \
+				 comma: \", \", wrap: \",\\n    \", per_line: 5 }}",
+				styled.text, styled.slots
+			)
+		);
 	}
 
 	#[test]

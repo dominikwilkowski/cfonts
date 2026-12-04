@@ -1,0 +1,17 @@
+error[E0080]: evaluation panicked: this list holds no name, drop `values` or name a const that holds names
+  --> tests/compile_fail/cli_docs_values_without_a_name.rs:21:12
+   |
+21 |             values: NONE,
+   |                     ^^^^ evaluation of `_` failed inside this call
+   |
+note: inside `Screen::check`
+  --> tests/compile_fail/cli_docs_values_without_a_name.rs:12:1
+   |
+12 | / cli_docs! {
+13 | |     name: "fixture",
+14 | |     tagline: "A command line for the test",
+15 | |     synopsis: ["*fixture* <_text_>"],
+...  |
+26 | |     examples: {},
+27 | | }
+   | |_^ the failure occurred here

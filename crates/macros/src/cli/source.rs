@@ -17,7 +17,9 @@
 //! title: "…",                              what the option does, in one line
 //! scope: ["…", …],                         optional, what the option applies to
 //! description: ["…", …],                   optional, one line per entry
-//! values: ["left", …] or "…",              optional, the names it takes or one line of sample values,
+//! values: Align::NAMES or "…",             optional, the const that holds the names it takes, by its path,
+//!                                          which is read up to the next comma and so holds none,
+//!                                          or one line of sample values,
 //!                                          an option with values takes the next word as its value
 //! examples: ["…", …],                      commands that use the option
 //! ```
@@ -29,8 +31,10 @@
 //! `*strong*`, `_emphasis_` and `` `code` ``
 //! Prose is the tagline, the synopsis, the description, the lines of a variable, the note over a group of examples,
 //! and the title, the scope, the description and the line of sample values of an option
-//! A command prints as typed, under an option and in the examples, and so do the name, a flag, a value name
+//! A command prints as typed, under an option and in the examples, and so do the name, a flag
 //! and the name of a variable
+//! The names of a list of values are not written here, `values` names the const that holds them,
+//! and its path goes into the items token for token, so the compiler reads it and points at it when it is wrong
 //! An underscore between identifier characters is always text, so `FORCE_COLOR` reads as written
 //! No other marker has a way out: prose holds no bare `*`, `_` or backtick, and a marker sits tight on its words,
 //! so `2 * 3 * 4` is refused where its stars would otherwise vanish
@@ -174,8 +178,11 @@ pub(crate) enum Values {
 	/// Nothing, the option is a switch
 	None,
 
-	/// One of these names, every one an input, and the place the list was written at
-	Names(Vec<String>, usize),
+	/// One of the names a const holds: which list of `VALUE_NAMES` that const fills, counted from 0
+	/// in the order of the options, which is also where its path stands in [`DocSpans::paths`],
+	/// and the place that path was written at
+	/// The macro never holds the names themselves, cfonts reads them while it compiles
+	Names(usize, usize),
 
 	/// A value the line gives samples of
 	Free(Text),
@@ -261,16 +268,23 @@ impl Docs {
 	}
 }
 
-/// Where each text and option sits in the source, so a problem found after reading points at its spot
+/// Where each text and option sits in the source, so a problem found after reading points at its spot,
+/// and the path of every list of names as the docs wrote it, so the items name each const with those very tokens
 #[derive(Debug, Default)]
 pub(crate) struct DocSpans {
 	places: Vec<Span>,
+	paths: Vec<TokenStream>,
 }
 
 impl DocSpans {
 	/// The span of a place, the macro call for a problem that belongs to no single text
 	pub(crate) fn of(&self, place: Option<usize>) -> Span {
 		place.and_then(|place| self.places.get(place)).copied().unwrap_or_else(Span::call_site)
+	}
+
+	/// The path of every list of names token for token, in the order the options list them
+	pub(crate) fn paths(&self) -> &[TokenStream] {
+		&self.paths
 	}
 
 	/// Keeps a span and hands back the place that names it
@@ -407,7 +421,7 @@ impl Reader {
 			cursor.punct(':', "after the setting name")?;
 
 			match name.to_string().as_str() {
-				"flags" => Self::once(&mut option.flags, cursor.names("the flags as `[\"align\", \"a\"]`")?.0, &name)?,
+				"flags" => Self::once(&mut option.flags, cursor.names("the flags as `[\"align\", \"a\"]`")?, &name)?,
 				"title" => {
 					let value = self.text(cursor, Marks::All)?;
 					Self::once(&mut option.title, value, &name)?;
@@ -458,15 +472,26 @@ impl Reader {
 		})
 	}
 
-	/// What an option takes: a list of names, or one line of sample values
+	/// What an option takes: the const that holds its names, by its path, or one line of sample values
 	fn values(&mut self, cursor: &mut Cursor) -> Result<Values, CompileError> {
-		if cursor.peeks_group() {
-			let (names, span) = cursor.names("the names an option takes as `[\"left\", \"center\"]`")?;
-
-			return Ok(Values::Names(names, self.spans.keep(span)));
+		if cursor.peeks_literal() {
+			return self.text(cursor, Marks::All).map(Values::Free);
+		}
+		// names typed here would be a second copy of the ones their type holds, and the two could drift apart
+		if let Some(list) = cursor.list_ahead() {
+			return Err(CompileError::new(
+				"the names of the values are not typed here, name the const that holds them such as `Font::NAMES`",
+				list,
+			));
 		}
 
-		self.text(cursor, Marks::All).map(Values::Free)
+		let (path, span) =
+			cursor.expression("the const that holds the names such as `Font::NAMES`, or one line of sample values")?;
+		// a list is numbered by where its path stands among the paths, which is where it stands in `VALUE_NAMES`
+		let names = Values::Names(self.spans.paths.len(), self.spans.keep(span));
+		self.spans.paths.push(path);
+
+		Ok(names)
 	}
 
 	/// Every environment entry, `{ "NAME" => ["…", ["…"], …], … }`
@@ -560,8 +585,8 @@ impl Cursor {
 		})
 	}
 
-	/// A list of strings read as they are, `["left", "center"]`
-	fn names(&mut self, expected: &str) -> Result<(Vec<String>, Span), CompileError> {
+	/// A list of strings read as they are, `["align", "a"]`
+	fn names(&mut self, expected: &str) -> Result<Vec<String>, CompileError> {
 		let group = self.group(Delimiter::Bracket, expected)?;
 		let mut items = Cursor::inside(&group);
 		let mut names = Vec::new();
@@ -571,7 +596,7 @@ impl Cursor {
 			items.separator("between names")?;
 		}
 
-		Ok((names, group.span()))
+		Ok(names)
 	}
 
 	/// The `=>` between a name and what it holds
@@ -583,6 +608,19 @@ impl Cursor {
 	/// Whether the next token opens a bracketed list
 	fn peeks_group(&mut self) -> bool {
 		matches!(self.tokens.peek(), Some(TokenTree::Group(_)))
+	}
+
+	/// Whether the next token is a literal, the way a text starts
+	fn peeks_literal(&mut self) -> bool {
+		matches!(self.tokens.peek(), Some(TokenTree::Literal(_)))
+	}
+
+	/// The span of the next token when it is a list in square brackets
+	fn list_ahead(&mut self) -> Option<Span> {
+		match self.tokens.peek() {
+			Some(TokenTree::Group(list)) if list.delimiter() == Delimiter::Bracket => Some(list.span()),
+			_ => None,
+		}
 	}
 }
 
@@ -606,7 +644,7 @@ impl Docs {
 					title: all("Align the output"),
 					scope: vec![all("This will apply globally")],
 					description: vec![all("`0` is no alignment")],
-					values: Values::Names(["left", "center", "right"].map(String::from).to_vec(), 0),
+					values: Values::Names(0, 0),
 					examples: vec![none("cfonts hello --align center"), none("cfonts hi --align right")],
 					place: 0,
 				},

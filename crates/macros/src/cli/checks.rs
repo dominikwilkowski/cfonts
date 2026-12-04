@@ -3,6 +3,9 @@
 //! [`Rules::run`] lists the rules in the order they run, each rule is one method of [`Rules`]
 //! A broken rule fails the build with a [`Problem`] pointing at the text that breaks it
 //!
+//! The names of a list of values are no words of the docs, the const a list names holds them
+//! The rules on them run where they are known, when cfonts compiles, see `Screen::check` in `fill.rs`
+//!
 //! To add a rule:
 //! - write a method on [`Rules`] that returns a [`Problem`] at the place breaking it
 //! - call it from [`Rules::run`]
@@ -16,7 +19,7 @@ use crate::cli::{
 };
 
 /// The columns of the terminal the help is written for
-const SCREEN_WIDTH: usize = 80;
+pub(crate) const SCREEN_WIDTH: usize = 80;
 
 /// The punctuation an option's words leave to commas and full stops
 const HEAVY_PUNCTUATION: [char; 3] = [';', '\u{2014}', '\u{2013}'];
@@ -48,7 +51,6 @@ impl<'a> Rules<'a> {
 		rules.flags_are_spelled_once()?;
 		rules.examples_use_their_own_flag()?;
 		rules.options_keep_to_plain_punctuation()?;
-		rules.value_names_are_single_words()?;
 		rules.sample_values_are_marked_one_by_one()?;
 		rules.titles_hold_no_strong()?;
 		rules.lines_fit_the_screen()
@@ -64,14 +66,11 @@ impl<'a> Rules<'a> {
 		[&option.title].into_iter().chain(&option.scope).chain(&option.description).chain(values).chain(&option.examples)
 	}
 
-	/// Every word an option prints, with the place it was written at: its texts, its flags and the names of its values
+	/// Every word the docs write for an option, with the place it was written at: its texts and its flags
 	fn words(option: &DocOption) -> Vec<(String, usize)> {
 		let mut words: Vec<(String, usize)> = Self::texts(option).map(|text| (text.plain(), text.place)).collect();
 
 		words.extend([&option.long].into_iter().chain(&option.shorts).map(|flag| (flag.clone(), option.place)));
-		if let Values::Names(names, place) = &option.values {
-			words.extend(names.iter().map(|name| (name.clone(), *place)));
-		}
 
 		words
 	}
@@ -190,7 +189,7 @@ impl<'a> Rules<'a> {
 	}
 
 	/// The words of an option read with commas and full stops, no semicolon or dash stands in for them,
-	/// in its texts, its flags and the names of its values alike
+	/// in its texts and its flags alike
 	fn options_keep_to_plain_punctuation(&self) -> Result<(), Problem> {
 		for option in &self.docs.options {
 			for (words, place) in Self::words(option) {
@@ -200,26 +199,6 @@ impl<'a> Rules<'a> {
 						format!("{words:?} holds {found:?}, the words of an option keep to commas and full stops"),
 					));
 				}
-			}
-		}
-
-		Ok(())
-	}
-
-	/// A list of values holds names, each one a single word, since the help marks them one by one between bare commas
-	fn value_names_are_single_words(&self) -> Result<(), Problem> {
-		for option in &self.docs.options {
-			let Values::Names(names, place) = &option.values else {
-				continue;
-			};
-
-			if names.is_empty() {
-				return Err(Problem::at(*place, format!("`{}` lists no value, name one or drop `values`", option.variant)));
-			}
-			if let Some(name) = names.iter().find(|name| {
-				name.is_empty() || name.contains(|character: char| character.is_whitespace() || ",`".contains(character))
-			}) {
-				return Err(Problem::at(*place, format!("the value {name:?} of `{}` is no single word", option.variant)));
 			}
 		}
 
@@ -273,6 +252,7 @@ impl<'a> Rules<'a> {
 	/// No line of the help is wider than the terminal it is written for, which holds for the error messages
 	/// that quote an option's block too
 	/// The blame goes to the first thing the docs wrote on the wide line
+	/// A line of value names is not on this screen, its width is measured when cfonts fills it in
 	fn lines_fit_the_screen(&self) -> Result<(), Problem> {
 		let screen = Help::screen(self.docs, false);
 		let mut start = 0;
@@ -390,9 +370,8 @@ mod tests {
 	}
 
 	#[test]
-	fn every_word_an_option_prints_keeps_to_plain_punctuation() {
-		// the title, the scope, a line of sample values, an example, a short flag and a value name,
-		// each blamed where it was written
+	fn every_word_the_docs_write_for_an_option_keeps_to_plain_punctuation() {
+		// the title, the scope, a line of sample values, an example and a short flag, each blamed where it was written
 		let refused = |words: &str, place: usize| {
 			Problem::at(place, format!("{words:?} holds ';', the words of an option keep to commas and full stops"))
 		};
@@ -411,10 +390,6 @@ mod tests {
 			}),
 			refused(";", 6)
 		);
-		assert_eq!(
-			problem(|docs| docs.options[0].values = Values::Names(vec![String::from("left;right")], 8)),
-			refused("left;right", 8)
-		);
 	}
 
 	#[test]
@@ -423,18 +398,6 @@ mod tests {
 		docs.tagline = Text::read("one; two \u{2014} three", Marks::All, 0).expect("no marker to close");
 
 		assert_eq!(Rules::run(&docs), Ok(()));
-	}
-
-	#[test]
-	fn a_list_of_values_holds_single_words() {
-		let empty = problem(|docs| docs.options[0].values = Values::Names(Vec::new(), 8));
-		assert_eq!(empty, Problem::at(8, "`Align` lists no value, name one or drop `values`"));
-
-		for name in ["", "two words", "a,b", "`left`"] {
-			let found = problem(|docs| docs.options[0].values = Values::Names(vec![String::from(name)], 8));
-
-			assert_eq!(found, Problem::at(8, format!("the value {name:?} of `Align` is no single word")));
-		}
 	}
 
 	#[test]
@@ -510,15 +473,6 @@ mod tests {
 			found.message,
 			format!("the help line {:?} is 81 columns wide, the screen holds 80", format!("  {wide}"))
 		);
-	}
-
-	#[test]
-	fn a_line_of_value_names_wider_than_the_screen_is_refused_at_the_list() {
-		let names = ["a".repeat(20), "b".repeat(20), "c".repeat(20), "d".repeat(20)];
-		let found = problem(|docs| docs.options[0].values = Values::Names(names.to_vec(), 9));
-
-		assert_eq!(found.place, Some(9));
-		assert!(found.message.ends_with("is 90 columns wide, the screen holds 80"), "{}", found.message);
 	}
 
 	#[test]

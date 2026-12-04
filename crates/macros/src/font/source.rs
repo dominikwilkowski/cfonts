@@ -159,7 +159,7 @@ impl Reader {
 		let spans = &mut self.spans;
 
 		match name.to_string().as_str() {
-			"font" => Self::once(&mut self.font, spans.setting("font", cursor.expression()?), &name),
+			"font" => Self::once(&mut self.font, spans.setting("font", cursor.variant()?), &name),
 			"name" => Self::once(&mut self.name, spans.setting("name", cursor.string()?), &name),
 			"colors" => Self::once(&mut self.colors, spans.setting("colors", cursor.count()?), &name),
 			"rows" => Self::once(&mut self.rows, spans.setting("rows", cursor.count()?), &name),
@@ -227,22 +227,9 @@ impl Cursor {
 		self.punct('>', "after `=` between a character and its rows")
 	}
 
-	/// Every token up to the next comma, as written
-	fn expression(&mut self) -> Result<(String, Span), CompileError> {
-		let span = self.tokens.peek().map_or(self.end, TokenTree::span);
-		let mut expression = TokenStream::new();
-
-		while let Some(token) =
-			self.tokens.next_if(|token| !matches!(token, TokenTree::Punct(punct) if punct.as_char() == ','))
-		{
-			expression.extend([token]);
-		}
-
-		if expression.is_empty() {
-			return Err(CompileError::new("expected the font's variant such as `Font::Block`", span));
-		}
-
-		Ok((expression.to_string(), span))
+	/// The expression naming the font's variant, as written
+	fn variant(&mut self) -> Result<(String, Span), CompileError> {
+		self.expression("the font's variant such as `Font::Block`").map(|(variant, span)| (variant.to_string(), span))
 	}
 
 	fn string(&mut self) -> Result<(String, Span), CompileError> {

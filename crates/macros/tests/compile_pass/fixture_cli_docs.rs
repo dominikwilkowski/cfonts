@@ -1,5 +1,7 @@
 //! The docs of a small command line, compiled against an `Args` enum where cfonts keeps its own and read back
 
+use std::marker::PhantomData;
+
 use cfonts_macros::cli_docs;
 
 /// The enum `cli_docs!` writes its lookups for, at the path cfonts gives it
@@ -8,11 +10,29 @@ mod cli {
 	pub enum Args {
 		Align,
 		Next,
+		Color,
 		Version,
 	}
 }
 
 use cli::Args;
+
+/// A type that holds the names of its values in a const, the way an enum of cfonts does
+struct Align;
+
+impl Align {
+	const NAMES: [&'static str; 3] = ["left", "center", "right"];
+}
+
+/// A type whose names sit behind a generic argument, the way the color names of cfonts do
+struct Color<Kind>(PhantomData<Kind>);
+
+/// The kind of color the fixture lists the names of
+struct Text;
+
+impl Color<Text> {
+	const NAMES: [&'static str; 6] = ["system", "black", "red", "green", "yellow", "blue"];
+}
 
 cli_docs! {
 	name: "fixture",
@@ -31,7 +51,7 @@ cli_docs! {
 			title: "Align the _output_",
 			scope: ["This will apply _globally_"],
 			description: ["`left` is where a terminal starts"],
-			values: ["left", "center", "right"],
+			values: Align::NAMES,
 			examples: ["fixture hello --align center"],
 		},
 		Next => {
@@ -40,6 +60,12 @@ cli_docs! {
 			description: ["A *strong* word, an _emphasis_ and `code` read here too"],
 			values: "`<text>`",
 			examples: [r#"fixture one --next " two""#, "fixture `whoami` --next *"],
+		},
+		Color => {
+			flags: ["colors", "c"],
+			title: "Set the colors",
+			values: Color::<Text>::NAMES,
+			examples: ["fixture hello --colors red"],
 		},
 		Version => {
 			flags: ["version", "v", "V"],
@@ -101,11 +127,15 @@ fn main() {
 	assert_eq!(Args::parse("align"), Some((Args::Align, true)));
 	assert_eq!(Args::parse("a"), Some((Args::Align, true)));
 	assert_eq!(Args::parse("n"), Some((Args::Next, true)));
+	assert_eq!(Args::parse("c"), Some((Args::Color, true)));
 	assert_eq!(Args::parse("V"), Some((Args::Version, false)));
 	assert_eq!(Args::parse("--align"), None);
 	assert_eq!(Args::parse(""), None);
 
-	// an option's block is its part of the screen
+	// the names of a list are read from the const its docs name, in the order of the options
+	assert_eq!(VALUE_NAMES, [&Align::NAMES[..], &Color::<Text>::NAMES[..]]);
+
+	// an option's block is its part of the screen, the names of its list written into it
 	assert_eq!(
 		Args::Align.help(false),
 		"  Align the output\n  --align, -a\n  This will apply globally\n  left is where a terminal starts\n  Possible arguments:\n    left, center, right\n  Examples:\n    $ fixture hello --align center"
@@ -114,11 +144,23 @@ fn main() {
 		Args::Next.help(false),
 		"  Start the next block, a \\ is text\n  --next, -n\n  A strong word, an emphasis and code read here too\n  Possible arguments:\n    <text>\n  Examples:\n    $ fixture one --next \" two\"\n    $ fixture `whoami` --next *"
 	);
+	// a list breaks its line behind the fifth name
+	assert_eq!(
+		Args::Color.help(false),
+		"  Set the colors\n  --colors, -c\n  Possible arguments:\n    system, black, red, green, yellow,\n    blue\n  Examples:\n    $ fixture hello --colors red"
+	);
 	assert_eq!(
 		Args::Version.help(true),
 		"  \x1B[1mPrint the version and exit\x1B[0m\n  \x1B[32m\x1B[40m--version\x1B[39m\x1B[49m, \x1B[32m\x1B[40m-v\x1B[39m\x1B[49m, \x1B[32m\x1B[40m-V\x1B[39m\x1B[49m\n  Examples:\n    \x1B[1m$\x1B[0m fixture --version"
 	);
-	for option in [Args::Align, Args::Next, Args::Version] {
+	// on the styled screen every name is an input, the commas and the line break between them stay bare
+	assert!(Args::Align.help(true).contains(
+		"\n  Possible arguments:\n    \x1B[32m\x1B[40mleft\x1B[39m\x1B[49m, \x1B[32m\x1B[40mcenter\x1B[39m\x1B[49m, \x1B[32m\x1B[40mright\x1B[39m\x1B[49m\n  Examples:"
+	));
+	assert!(Args::Color.help(true).contains(
+		"\x1B[32m\x1B[40myellow\x1B[39m\x1B[49m,\n    \x1B[32m\x1B[40mblue\x1B[39m\x1B[49m\n  Examples:"
+	));
+	for option in [Args::Align, Args::Next, Args::Color, Args::Version] {
 		assert!(HELP_PLAIN.contains(option.help(false)));
 		assert!(HELP_STYLED.contains(option.help(true)));
 	}

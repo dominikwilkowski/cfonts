@@ -1,0 +1,5 @@
+error: cli_docs!: expected the const that holds the names such as `Font::NAMES`, or one line of sample values
+  --> tests/compile_fail/cli_docs_values_left_empty.rs:12:12
+   |
+12 |             values: ,
+   |                     ^

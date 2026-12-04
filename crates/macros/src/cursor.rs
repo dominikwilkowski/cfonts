@@ -4,7 +4,7 @@
 
 use std::iter::Peekable;
 
-use proc_macro::{Delimiter, Group, Ident, Span, TokenStream, TokenTree, token_stream};
+use proc_macro::{Delimiter, Group, Ident, Spacing, Span, TokenStream, TokenTree, token_stream};
 
 use crate::{error::CompileError, literal::LiteralText};
 
@@ -58,6 +58,42 @@ impl Cursor {
 			TokenTree::Group(group) if group.delimiter() == delimiter => Ok(group),
 			other => Err(CompileError::new(format!("expected {expected}"), other.span())),
 		}
+	}
+
+	/// Every token up to the next comma, as written, and the span of the first
+	///
+	/// The walk also ends in front of the next setting, so a comma forgotten behind the expression
+	/// is reported where it is missing
+	/// Angle brackets are no group to a macro, so a comma between two generic arguments ends the expression too
+	pub(crate) fn expression(&mut self, expected: &str) -> Result<(TokenStream, Span), CompileError> {
+		let span = self.tokens.peek().map_or(self.end, TokenTree::span);
+		let mut expression = TokenStream::new();
+
+		while !self.peeks_setting()
+			&& let Some(token) =
+				self.tokens.next_if(|token| !matches!(token, TokenTree::Punct(punct) if punct.as_char() == ','))
+		{
+			expression.extend([token]);
+		}
+
+		if expression.is_empty() {
+			return Err(CompileError::new(format!("expected {expected}"), span));
+		}
+
+		Ok((expression, span))
+	}
+
+	/// Whether a setting starts here: a name with a lone colon behind it, which no path holds
+	fn peeks_setting(&mut self) -> bool {
+		// only a name starts a setting, so the token behind is looked at in front of a name alone
+		if !matches!(self.tokens.peek(), Some(TokenTree::Ident(_))) {
+			return false;
+		}
+
+		matches!(
+			self.tokens.clone().nth(1),
+			Some(TokenTree::Punct(colon)) if colon.as_char() == ':' && colon.spacing() == Spacing::Alone
+		)
 	}
 
 	/// Reads a literal token and interprets its source as a value
