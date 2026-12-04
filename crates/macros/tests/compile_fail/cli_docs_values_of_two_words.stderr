@@ -1,0 +1,17 @@
+error[E0080]: evaluation panicked: a name of this list holds more than ASCII letters and digits
+  --> tests/compile_fail/cli_docs_values_of_two_words.rs:40:12
+   |
+40 |             values: Corner::NAMES,
+   |                     ^^^^^^^^^^^^^ evaluation of `_` failed inside this call
+   |
+note: inside `Screen::check`
+  --> tests/compile_fail/cli_docs_values_of_two_words.rs:25:1
+   |
+25 | / cli_docs! {
+26 | |     name: "fixture",
+27 | |     tagline: "A command line for the test",
+28 | |     synopsis: ["*fixture* <_text_>"],
+...  |
+45 | |     examples: {},
+46 | | }
+   | |_^ the failure occurred here

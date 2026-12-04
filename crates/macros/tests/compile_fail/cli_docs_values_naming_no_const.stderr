@@ -1,0 +1,5 @@
+error[E0425]: cannot find value `MISSING` in this scope
+  --> tests/compile_fail/cli_docs_values_naming_no_const.rs:19:12
+   |
+19 |             values: MISSING,
+   |                     ^^^^^^^ not found in this scope

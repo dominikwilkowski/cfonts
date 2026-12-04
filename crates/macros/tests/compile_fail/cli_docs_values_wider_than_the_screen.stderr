@@ -1,0 +1,28 @@
+error[E0080]: evaluation panicked: a line of the names of this list is wider than the screen of the help
+  --> tests/compile_fail/cli_docs_values_wider_than_the_screen.rs:26:12
+   |
+26 |             values: Sizes::WIDE,
+   |                     ^^^^^^^^^^^ evaluation of `_` failed inside this call
+   |
+note: inside `Screen::check`
+  --> tests/compile_fail/cli_docs_values_wider_than_the_screen.rs:17:1
+   |
+17 | / cli_docs! {
+18 | |     name: "fixture",
+19 | |     tagline: "A command line for the test",
+20 | |     synopsis: ["*fixture* <_text_>"],
+...  |
+31 | |     examples: {},
+32 | | }
+   | |_^
+note: inside `Screen::fits`
+  --> tests/compile_fail/cli_docs_values_wider_than_the_screen.rs:17:1
+   |
+17 | / cli_docs! {
+18 | |     name: "fixture",
+19 | |     tagline: "A command line for the test",
+20 | |     synopsis: ["*fixture* <_text_>"],
+...  |
+31 | |     examples: {},
+32 | | }
+   | |_^ the failure occurred here

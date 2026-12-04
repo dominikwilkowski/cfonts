@@ -1,0 +1,5 @@
+error: cli_docs!: the names of the values are not typed here, name the const that holds them such as `Font::NAMES`
+  --> tests/compile_fail/cli_docs_values_typed_as_a_list.rs:12:12
+   |
+12 |             values: ["left", "center", "right"],
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
