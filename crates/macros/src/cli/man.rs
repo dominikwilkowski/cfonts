@@ -81,7 +81,7 @@
 
 use std::fmt;
 
-use crate::cli::source::{Docs, Mark, Part, Text};
+use crate::cli::source::{Docs, Mark, Part, Text, Values};
 
 /// The name of that section, printed in the middle of the page header
 const MANUAL: &str = "User Commands";
@@ -275,7 +275,44 @@ impl<'a> Man<'a> {
 	// Adding options
 	fn options(&mut self) {
 		self.page.push_str(".SH OPTIONS\n");
-		// TODO
+		for option in self.docs.options.iter() {
+			self.page.push_str(".TP\n");
+			self.page.push_str(r#"\fB\-\-"#);
+			self.page.push_str(&option.long);
+			for short in option.shorts.iter() {
+				self.page.push_str(r#"\fR, \fB\-"#);
+				self.page.push_str(short);
+			}
+			self.page.push_str(r#"\fR"#);
+			self.page.push('\n');
+			self.parse_insert(&option.title);
+			self.page.push('\n');
+			self.page.push_str(".RS\n");
+			self.page.push_str(r#"\fI"#);
+			let mut scope_iter = option.scope.iter().peekable();
+			while let Some(scope) = scope_iter.next() {
+				self.parse_insert(scope);
+				if scope_iter.peek().is_some() {
+					self.page.push_str("\n.br\n");
+				}
+			}
+			self.page.push_str(r#"\fR"#);
+			self.page.push('\n');
+			self.page.push_str(".br\n");
+			let mut description_iter = option.description.iter().peekable();
+			while let Some(description) = description_iter.next() {
+				self.parse_insert(description);
+				if description_iter.peek().is_some() {
+					self.page.push_str("\n.br\n");
+				}
+			}
+			self.page.push_str("\n.PP\n");
+			match option.values {
+				Values::Names(_, _) => {}
+				Values::Free(_) => {}
+				Values::None => {}
+			}
+		}
 	}
 
 	// Adding environment
