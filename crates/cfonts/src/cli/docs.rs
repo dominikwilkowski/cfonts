@@ -35,6 +35,10 @@
 //! const PAGE_BYTES: [u8; PAGE.length()] = PAGE.filled();       // ^ with the names in, filled while cfonts compiles
 //! #[cfg(test)]
 //! pub(crate) const MAN: &str = …;                              // help in roff format as test against `cfonts.1`
+//! #[cfg(test)]
+//! pub(crate) const VERSION_SLOT: &str = "…";                   // the slot in `MAN` the version is written into
+//! #[cfg(test)]
+//! pub(crate) const DATE_SLOT: &str = "…";                      // ^ same for the day the page was written
 //!
 //! const VALUE_NAMES: [&[&str]; 5] = [&Align::NAMES, …];        // the names of every list, by the paths below
 //! const _: () = (PLAIN).check(0, 80);                          // one per list, the rules on its names
@@ -358,10 +362,6 @@ mod tests {
 
 	/// The man page as committed, beside the manifest so the published crate carries it
 	const MAN_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/cfonts.1");
-
-	/// The two slots the roff writer leaves in the page
-	const VERSION_SLOT: &str = "{version}";
-	const DATE_SLOT: &str = "{date}";
 
 	/// The variable `make man` hands today's date over in
 	const DATE_VARIABLE: &str = "CFONTS_MAN_DATE";

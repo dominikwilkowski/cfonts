@@ -4,9 +4,10 @@
 //! if a drift is detected by the test the CI pipeline fails
 //! to fix it you need to run `make man` to write a new man page which will use the same generator
 //!
-//! The macro cannot know two things so they are left in it as tags via the const str `VERSION` and `DATE` and later replaced:
+//! The macro cannot know three things so they are left in it as tags via the const str `VERSION` and `DATE` and later replaced:
 //! - [`Man::VERSION`] - the version of the crate
 //! - [`Man::DATE`]    - the day the page was written
+//! - The values that are allowed for each command
 //!
 //! What the writer has to work with, all of it in `source`:
 //! - [`Docs`] holds the sections in the order the help prints them
@@ -86,9 +87,9 @@ use crate::cli::source::{Docs, Mark, Part, Text, Values};
 /// The name of that section, printed in the middle of the page header
 const MANUAL: &str = "User Commands";
 
-/// What a command starts with
+/// What a command starts with in examples
 const _PROMPT: &str = "$ ";
-/// What the continuation of a command starts with, as wide as the prompt so it lines up with the command
+/// What the start of the line is if the example command is too long and wraps into the next line
 const _PROMPT_CONTINUATION: &str = "  ";
 
 /// ROFF commands alias
@@ -106,7 +107,7 @@ const NO_FILL: &str = ".nf";
 const FMT_DEFAULT: &str = r#"\fR"#;
 const FMT_BOLD: &str = r#"\fB"#;
 const FMT_ITALIC: &str = r#"\fI"#;
-const FMT_BOLD_ITALIC: &str = r#"\f(BI`"#;
+const FMT_BOLD_ITALIC: &str = r#"\f(BI"#;
 
 /// The four styles of a man page
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -311,7 +312,7 @@ impl<'a> Man<'a> {
 			// long flags
 			self.page.push_str(&format!("{TAGGED_PARAGRAPH}\n{FMT_BOLD}"));
 			self.escape_insert("--");
-			self.page.push_str(&option.long);
+			self.escape_insert(&option.long);
 
 			// short flags
 			for short in option.shorts.iter() {
@@ -327,12 +328,14 @@ impl<'a> Man<'a> {
 			self.page.push_str(INDENT_START);
 
 			// scope
-			self.page.push_str(&format!("{FMT_ITALIC}"));
-			let mut scope_iter = option.scope.iter().peekable();
-			while let Some(scope) = scope_iter.next() {
-				self.parse_insert(scope);
-				if scope_iter.peek().is_some() {
-					self.page.push_str(&format!("\n{BREAK}\n"));
+			if !option.scope.is_empty() {
+				self.page.push_str(FMT_ITALIC);
+				let mut scope_iter = option.scope.iter().peekable();
+				while let Some(scope) = scope_iter.next() {
+					self.parse_insert(scope);
+					if scope_iter.peek().is_some() {
+						self.page.push_str(&format!("\n{BREAK}\n"));
+					}
 				}
 			}
 
