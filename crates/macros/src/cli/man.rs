@@ -148,6 +148,7 @@ pub(crate) struct Man<'a> {
 	bold: u8,
 	italic: u8,
 	style: Style,
+	slots: Vec<usize>,
 }
 
 impl<'a> Man<'a> {
@@ -157,11 +158,20 @@ impl<'a> Man<'a> {
 	/// The slot the day the page was written is put into
 	pub(crate) const DATE: &'static str = "{date}";
 
+	/// What is written in front of every name of a list of values, the code that turns bold on
+	pub(crate) const NAME_OPEN: &'static str = FMT_BOLD;
+
+	/// What is written behind every name of a list of values, the code that turns back to roman
+	pub(crate) const NAME_CLOSE: &'static str = FMT_DEFAULT;
+
+	/// What is written between two names of a list of values
+	pub(crate) const NAMES_COMMA: &'static str = ", ";
+
 	/// Generate the man page contents
 	///
 	/// This function is used in both the drift test as well as the writer `make man`
-	pub(crate) fn generate(docs: &'a Docs) -> Result<String, String> {
-		let mut man = Self { docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+	pub(crate) fn generate(docs: &'a Docs) -> Result<(String, Vec<usize>), String> {
+		let mut man = Self { docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 
 		man.warning();
 		man.title();
@@ -173,7 +183,7 @@ impl<'a> Man<'a> {
 		man.environment();
 		man.examples();
 
-		Ok(man.page)
+		Ok((man.page, man.slots))
 	}
 
 	/// Add a warning to the top of the file to not edit it manually
@@ -340,7 +350,9 @@ impl<'a> Man<'a> {
 			self.page.push('\n');
 			match &option.values {
 				Values::Names(_, _) => {
-					self.page.push_str(&format!("{PARAGRAPH}\nPossible arguments:\n"));
+					self.page.push_str(&format!("{PARAGRAPH}\nPossible arguments:\n{INDENT_START}"));
+					self.slots.push(self.page.len());
+					self.page.push_str(&format!("\n{INDENT_END}"));
 				}
 				Values::Free(values) => {
 					self.page.push_str(&format!("{PARAGRAPH}\nPossible arguments:\n{INDENT_START}"));
@@ -375,14 +387,15 @@ mod tests {
 
 	#[test]
 	fn the_page_opens_with_the_title_line_and_its_two_slots() {
-		let page = Man::generate(&Docs::fixture()).expect("the fixture writes as roff");
+		let (page, _) = Man::generate(&Docs::fixture()).expect("the fixture writes as roff");
 
 		assert!(page.contains(&format!(".TH CFONTS 1 \"{{date}}\" \"cfonts {{version}}\" \"{MANUAL}\"\n")), "{page}");
 	}
 
 	#[test]
 	fn warning_says_not_to_edit() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.warning();
 
 		assert!(man.page.contains("DO NOT EDIT!"));
@@ -390,7 +403,8 @@ mod tests {
 
 	#[test]
 	fn title_contains_version_date_placeholders() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.title();
 
 		assert!(man.page.contains("{date}"));
@@ -399,7 +413,8 @@ mod tests {
 
 	#[test]
 	fn banner_contains_art() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.banner();
 
 		assert!(man.page.contains("█║"));
@@ -407,7 +422,8 @@ mod tests {
 
 	#[test]
 	fn name_contains_name() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.name();
 
 		assert!(man.page.contains("cfonts"));
@@ -415,7 +431,8 @@ mod tests {
 
 	#[test]
 	fn parse_insert_renders_markdown() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.parse_insert(&Text {
 			parts: vec![
 				Part::Words(String::from("roman")),
@@ -439,7 +456,8 @@ mod tests {
 
 	#[test]
 	fn font_is_written_only_when_it_changes() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 
 		man.font();
 		assert_eq!(man.page, "");
@@ -467,7 +485,8 @@ mod tests {
 
 	#[test]
 	fn all_content_is_escaped() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.escape_insert(r#".c\f-o'n`t^s~y.ay"#);
 
 		assert_eq!(man.page, String::from(r#"\&.c\ef\-o\(aqn\(gat\(has\(tiy.ay"#));
@@ -475,7 +494,8 @@ mod tests {
 
 	#[test]
 	fn synopsis_lists_every_form_and_ends_each_line_in_roman() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.synopsis();
 
 		assert_eq!(
@@ -486,7 +506,8 @@ mod tests {
 
 	#[test]
 	fn description_breaks_between_its_lines_and_not_after_the_last() {
-		let mut man = Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman };
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
 		man.description();
 
 		assert_eq!(man.page, ".SH DESCRIPTION\nRender text\n.br\nUse \\fB\\-\\-next\\fR for another block\n");
