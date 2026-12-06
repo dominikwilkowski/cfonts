@@ -44,98 +44,129 @@ The \fB|\fR character within text starts a new line
 .TP
 \fB\-\-align\fR, \fB\-a\fR
 Align the output horizontally
-.RS 4
+.RS
 \fIThis will apply globally\fR
 .br
 The output aligns within the width of your terminal
 .PP
+Possible arguments:
+
 .RE
+
 .TP
 \fB\-\-valign\fR, \fB\-y\fR
 Align the output vertically against another text block
-.RS 4
+.RS
 \fIThis will apply globally\fR
 .br
 Blocks of different heights on one line meet at their top,
 .br
 their middle or their bottom row
 .PP
+Possible arguments:
+
 .RE
+
 .TP
 \fB\-\-spaceless\fR, \fB\-s\fR
 Remove the padding around the output
-.RS 4
+.RS
 \fIThis will apply globally\fR
 .br
 Without it two empty lines pad the output above and below
+
 .RE
+
 .TP
 \fB\-\-max-length\fR, \fB\-m\fR
 Limit the characters per line
-.RS 4
+.RS
 \fIThis will apply globally\fR
 .br
 Text wraps onto the next line after this many characters
 .br
 \fB0\fR lifts this limit, your terminal width still wraps the output
 .PP
+Possible arguments:
+.RS
+\fB0\fR, \fB10\fR, \fB20\fR, \fB42\fR...
 .RE
+
+.RE
+
 .TP
 \fB\-\-stdin\fR
 Read the text from stdin instead of passing it as an argument
-.RS 4
+.RS
 \fIThis will apply only to the first block\fR
 .br
 A bare pipe into cfonts reads stdin without the flag
+
 .RE
+
 .TP
 \fB\-\-raw-mode\fR, \fB\-r\fR
 End lines with \er\en instead of \en
-.RS 4
+.RS
 \fIThis will apply globally\fR
 .br
 For raw terminal modes and tools that expect Windows line ends
+
 .RE
+
 .TP
 \fB\-\-independent-gradient\fR, \fB\-i\fR
 Restart every gradient fresh on every line
-.RS 4
+.RS
 \fIThis will apply globally\fR
 .br
 Without it a gradient ramps once across every line of the output
+
 .RE
+
 .TP
 \fB\-\-next\fR, \fB\-n\fR
 Start the next text block
-.RS 4
+.RS
 \fI\fR
 .br
 Font, colors, spacing and wrap options after it style that block only,
 .br
 blocks share one line and meet at the row \fB\-\-valign\fR picks
 .PP
+Possible arguments:
+.RS
+\fB<text>\fR
 .RE
+
+.RE
+
 .TP
 \fB\-\-next-stdin\fR
 Start the next text block, filled from stdin
-.RS 4
+.RS
 \fI\fR
 .br
 Font, colors, spacing and wrap options after it style that block only
+
 .RE
+
 .TP
 \fB\-\-font\fR, \fB\-f\fR
 Set the font
-.RS 4
+.RS
 \fIApplies to the current text block\fR
 .br
 Every block can use its own font
 .PP
+Possible arguments:
+
 .RE
+
 .TP
 \fB\-\-colors\fR, \fB\-c\fR
 Set the font colors or a gradient
-.RS 4
+.RS
 \fIOn the first text block this sets the colors for all blocks,
 .br
 after \fB\-\-next\fR it colors only that block\fR
@@ -152,11 +183,14 @@ A block with its own colors keeps them, a gradient set for
 .br
 all blocks steps over its columns and carries on after it
 .PP
+Possible arguments:
+
 .RE
+
 .TP
 \fB\-\-background\fR, \fB\-b\fR
 Set the background color or a gradient
-.RS 4
+.RS
 \fIThis will apply globally\fR
 .br
 Background colors can be specified as names
@@ -169,58 +203,81 @@ or hex values like \fB#ff8800\fR or \fB#f80\fR, \fBsystem\fR paints nothing
 .br
 \fBred:blue:green\fR = a transition background through every stop
 .PP
+Possible arguments:
+
 .RE
+
 .TP
 \fB\-\-letter-spacing\fR, \fB\-l\fR
 Set the space between letters
-.RS 4
+.RS
 \fIApplies to the current text block\fR
 .br
 \fB0\fR removes the gap the font puts between letters
 .PP
+Possible arguments:
+.RS
+\fB0\fR, \fB1\fR, \fB2\fR, \fB5\fR, \fB20\fR...
 .RE
+
+.RE
+
 .TP
 \fB\-\-line-height\fR, \fB\-z\fR
 Set the space between lines
-.RS 4
+.RS
 \fIApplies to the current text block\fR
 .br
 Text wraps automatically.
 .br
 The \fB|\fR character in the text starts a new line
 .PP
+Possible arguments:
+.RS
+\fB0\fR, \fB2\fR, \fB5\fR, \fB10\fR...
 .RE
+
+.RE
+
 .TP
 \fB\-\-word-wrap\fR, \fB\-w\fR
 Wrap whole words at the end of lines
-.RS 4
+.RS
 \fIApplies to the current text block\fR
 .br
 Without it a line breaks wherever the width runs out
+
 .RE
+
 .TP
 \fB\-\-version\fR, \fB\-v\fR, \fB\-V\fR
 Print the version and exit
-.RS 4
+.RS
 \fI\fR
 .br
 
+
 .RE
+
 .TP
 \fB\-\-demo\fR, \fB\-d\fR
 Print a demo of all fonts and exit
-.RS 4
+.RS
 \fI\fR
 .br
 Colors and gradients apply to every font of the demo
+
 .RE
+
 .TP
 \fB\-\-help\fR, \fB\-h\fR
 Print this help and exit
-.RS 4
+.RS
 \fI\fR
 .br
 
+
 .RE
+
 .SH ENVIRONMENT
 .SH EXAMPLES

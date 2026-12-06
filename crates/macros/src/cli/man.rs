@@ -96,7 +96,7 @@ const TITLE_HEADING: &str = ".TH";
 const SECTION_HEADING: &str = ".SH";
 const PARAGRAPH: &str = ".PP";
 const TAGGED_PARAGRAPH: &str = ".TP";
-const INDENT_START: &str = ".RS 4\n";
+const INDENT_START: &str = ".RS\n";
 const INDENT_END: &str = ".RE\n";
 const BREAK: &str = ".br";
 const FILL: &str = ".fi";
@@ -298,18 +298,25 @@ impl<'a> Man<'a> {
 	fn options(&mut self) {
 		self.page.push_str(&format!("{SECTION_HEADING} OPTIONS\n"));
 		for option in self.docs.options.iter() {
+			// long flags
 			self.page.push_str(&format!("{TAGGED_PARAGRAPH}\n{FMT_BOLD}"));
 			self.escape_insert("--");
 			self.page.push_str(&option.long);
+
+			// short flags
 			for short in option.shorts.iter() {
 				self.page.push_str(&format!("{FMT_DEFAULT}, {FMT_BOLD}"));
 				self.escape_insert("-");
 				self.page.push_str(short);
 			}
+
+			// title
 			self.page.push_str(&format!("{FMT_DEFAULT}\n"));
 			self.parse_insert(&option.title);
 			self.page.push('\n');
 			self.page.push_str(INDENT_START);
+
+			// scope
 			self.page.push_str(&format!("{FMT_ITALIC}"));
 			let mut scope_iter = option.scope.iter().peekable();
 			while let Some(scope) = scope_iter.next() {
@@ -318,6 +325,8 @@ impl<'a> Man<'a> {
 					self.page.push_str(&format!("\n{BREAK}\n"));
 				}
 			}
+
+			// description
 			self.page.push_str(&format!("{FMT_DEFAULT}\n{BREAK}\n"));
 			let mut description_iter = option.description.iter().peekable();
 			while let Some(description) = description_iter.next() {
@@ -326,17 +335,24 @@ impl<'a> Man<'a> {
 					self.page.push_str(&format!("\n{BREAK}\n"));
 				}
 			}
+
+			// allowed values
 			self.page.push('\n');
-			match option.values {
+			match &option.values {
 				Values::Names(_, _) => {
-					self.page.push_str(&format!("{PARAGRAPH}\n"));
+					self.page.push_str(&format!("{PARAGRAPH}\nPossible arguments:\n"));
 				}
-				Values::Free(_) => {
-					self.page.push_str(&format!("{PARAGRAPH}\n"));
+				Values::Free(values) => {
+					self.page.push_str(&format!("{PARAGRAPH}\nPossible arguments:\n{INDENT_START}"));
+					self.parse_insert(values);
+					self.page.push_str(&format!("\n{INDENT_END}"));
 				}
 				Values::None => {}
 			}
-			self.page.push_str(INDENT_END);
+			self.page.push_str(&format!("\n{INDENT_END}\n"));
+
+			// examples
+			// TODO
 		}
 	}
 
