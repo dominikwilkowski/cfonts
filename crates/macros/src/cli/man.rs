@@ -40,17 +40,17 @@
 //! |                                       |                       | by one `.RS` or to the nesting level given      |
 //! | `.br`                                 | break                 | Request: breaks the line,                       |
 //! |                                       |                       | without it two lines of text flow into one      |
-//! | `.nf`                                 | no fill               | Request: switches off word-wrap                 |
 //! | `.fi`                                 | fill                  | Request: switches on word-wrap                  |
+//! | `.nf`                                 | no fill               | Request: switches off word-wrap                 |
 //!
 //! Inside text a backslash starts an escape
 //!
 //! | Escape  | Stands for           | What it does                                                                |
 //! | ------- | -------------------- | --------------------------------------------------------------------------- |
+//! | `\fR`   | font Roman           | roman                                                                       |
 //! | `\fB`   | font Bold            | bold                                                                        |
 //! | `\fI`   | font Italic          | italic (underlined in some terminals)                                       |
 //! | `\f(BI` | font Bold Italic     | bold and italic at once, fonts do not nest so the pair is a font of its own |
-//! | `\fR`   | font Roman           | roman                                                                       |
 //! | `\fP`   | font Previous        | back to previous font                                                       |
 //! | `\-`    | minus                | a minus sign, a bare `-` is a hyphen that may print as a typographic one    |
 //! |         |                      | and no longer copies as a flag                                              |
@@ -86,12 +86,27 @@ use crate::cli::source::{Docs, Mark, Part, Text, Values};
 /// The name of that section, printed in the middle of the page header
 const MANUAL: &str = "User Commands";
 
-/// How many columns a block steps in below the line that introduces it
-const _INDENT: &str = "4";
 /// What a command starts with
 const _PROMPT: &str = "$ ";
 /// What the continuation of a command starts with, as wide as the prompt so it lines up with the command
 const _PROMPT_CONTINUATION: &str = "  ";
+
+/// ROFF commands alias
+const TITLE_HEADING: &str = ".TH";
+const SECTION_HEADING: &str = ".SH";
+const PARAGRAPH: &str = ".PP";
+const TAGGED_PARAGRAPH: &str = ".TP";
+const INDENT_START: &str = ".RS 4\n";
+const INDENT_END: &str = ".RE\n";
+const BREAK: &str = ".br";
+const FILL: &str = ".fi";
+const NO_FILL: &str = ".nf";
+
+/// ROFF formatting alias
+const FMT_DEFAULT: &str = r#"\fR"#;
+const FMT_BOLD: &str = r#"\fB"#;
+const FMT_ITALIC: &str = r#"\fI"#;
+const FMT_BOLD_ITALIC: &str = r#"\f(BI`"#;
 
 /// The four styles of a man page
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,10 +133,10 @@ impl Style {
 impl fmt::Display for Style {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
 		formatter.write_str(match self {
-			Self::Roman => "\\fR",
-			Self::Bold => "\\fB",
-			Self::Italic => "\\fI",
-			Self::BoldItalic => "\\f(BI",
+			Self::Roman => FMT_DEFAULT,
+			Self::Bold => FMT_BOLD,
+			Self::Italic => FMT_ITALIC,
+			Self::BoldItalic => FMT_BOLD_ITALIC,
 		})
 	}
 }
@@ -176,7 +191,12 @@ impl<'a> Man<'a> {
 	/// The title line: the name in capitals, the section, the date, the version and the manual the page belongs to
 	fn title(&mut self) {
 		let name = self.docs.name.plain();
-		let title = format!(".TH {} 1 \"{}\" \"{name} {}\" \"{MANUAL}\"\n", name.to_uppercase(), Self::DATE, Self::VERSION);
+		let title = format!(
+			"{TITLE_HEADING} {} 1 \"{}\" \"{name} {}\" \"{MANUAL}\"\n",
+			name.to_uppercase(),
+			Self::DATE,
+			Self::VERSION
+		);
 
 		self.page.push_str(&title);
 	}
@@ -185,8 +205,9 @@ impl<'a> Man<'a> {
 	///
 	/// This may fail to render on non-utf-8 terminals but then in those terminals cfonts wouldn't really run
 	fn banner(&mut self) {
+		self.page.push_str(NO_FILL);
 		self.page.push_str(concat!(
-			".nf\n",
+			"\n",
 			".in 0\n",
 			"     ██████╗ ███████╗  ██████╗  ███╗   ██╗ ████████╗ ███████╗\n",
 			"    ██╔════╝ ██╔════╝ ██╔═══██╗ ████╗  ██║ ╚══██╔══╝ ██╔════╝\n",
@@ -195,13 +216,14 @@ impl<'a> Man<'a> {
 			"    ╚██████╗ ██║      ╚██████╔╝ ██║ ╚████║    ██║    ███████║\n",
 			"     ╚═════╝ ╚═╝       ╚═════╝  ╚═╝  ╚═══╝    ╚═╝    ╚══════╝\n",
 			".in\n",
-			".fi\n",
 		));
+		self.page.push_str(FILL);
+		self.page.push('\n');
 	}
 
 	/// The name section, the one line `whatis` and `man -k` index
 	fn name(&mut self) {
-		let name = format!(".SH NAME\n{} \\- {}\n", self.docs.name.plain(), self.docs.tagline.plain());
+		let name = format!("{SECTION_HEADING} NAME\n{} \\- {}\n", self.docs.name.plain(), self.docs.tagline.plain());
 
 		self.page.push_str(&name);
 	}
@@ -251,79 +273,82 @@ impl<'a> Man<'a> {
 
 	// Adding synopsis
 	fn synopsis(&mut self) {
-		self.page.push_str(".SH SYNOPSIS\n.nf\n");
+		self.page.push_str(&format!("{SECTION_HEADING} SYNOPSIS\n{NO_FILL}\n"));
 		for text in self.docs.synopsis.iter() {
 			self.parse_insert(text);
 			self.page.push('\n');
 		}
-		self.page.push_str(".fi\n");
+		self.page.push_str(&format!("{FILL}\n"));
 	}
 
 	// Adding description
 	fn description(&mut self) {
-		self.page.push_str(".SH DESCRIPTION\n");
+		self.page.push_str(&format!("{SECTION_HEADING} DESCRIPTION\n"));
 		let mut line = self.docs.description.iter().peekable();
 		while let Some(text) = line.next() {
 			self.parse_insert(text);
 			self.page.push('\n');
 			if line.peek().is_some() {
-				self.page.push_str(".br\n");
+				self.page.push_str(&format!("{BREAK}\n"));
 			}
 		}
 	}
 
 	// Adding options
 	fn options(&mut self) {
-		self.page.push_str(".SH OPTIONS\n");
+		self.page.push_str(&format!("{SECTION_HEADING} OPTIONS\n"));
 		for option in self.docs.options.iter() {
-			self.page.push_str(".TP\n");
-			self.page.push_str(r#"\fB\-\-"#);
+			self.page.push_str(&format!("{TAGGED_PARAGRAPH}\n{FMT_BOLD}"));
+			self.escape_insert("--");
 			self.page.push_str(&option.long);
 			for short in option.shorts.iter() {
-				self.page.push_str(r#"\fR, \fB\-"#);
+				self.page.push_str(&format!("{FMT_DEFAULT}, {FMT_BOLD}"));
+				self.escape_insert("-");
 				self.page.push_str(short);
 			}
-			self.page.push_str(r#"\fR"#);
-			self.page.push('\n');
+			self.page.push_str(&format!("{FMT_DEFAULT}\n"));
 			self.parse_insert(&option.title);
 			self.page.push('\n');
-			self.page.push_str(".RS\n");
-			self.page.push_str(r#"\fI"#);
+			self.page.push_str(INDENT_START);
+			self.page.push_str(&format!("{FMT_ITALIC}"));
 			let mut scope_iter = option.scope.iter().peekable();
 			while let Some(scope) = scope_iter.next() {
 				self.parse_insert(scope);
 				if scope_iter.peek().is_some() {
-					self.page.push_str("\n.br\n");
+					self.page.push_str(&format!("\n{BREAK}\n"));
 				}
 			}
-			self.page.push_str(r#"\fR"#);
-			self.page.push('\n');
-			self.page.push_str(".br\n");
+			self.page.push_str(&format!("{FMT_DEFAULT}\n{BREAK}\n"));
 			let mut description_iter = option.description.iter().peekable();
 			while let Some(description) = description_iter.next() {
 				self.parse_insert(description);
 				if description_iter.peek().is_some() {
-					self.page.push_str("\n.br\n");
+					self.page.push_str(&format!("\n{BREAK}\n"));
 				}
 			}
-			self.page.push_str("\n.PP\n");
+			self.page.push('\n');
 			match option.values {
-				Values::Names(_, _) => {}
-				Values::Free(_) => {}
+				Values::Names(_, _) => {
+					self.page.push_str(&format!("{PARAGRAPH}\n"));
+				}
+				Values::Free(_) => {
+					self.page.push_str(&format!("{PARAGRAPH}\n"));
+				}
 				Values::None => {}
 			}
+			self.page.push_str(INDENT_END);
 		}
 	}
 
 	// Adding environment
 	fn environment(&mut self) {
-		self.page.push_str(".SH ENVIRONMENT\n");
+		self.page.push_str(&format!("{SECTION_HEADING} ENVIRONMENT\n"));
 		// TODO
 	}
 
 	// Adding examples
 	fn examples(&mut self) {
-		self.page.push_str(".SH EXAMPLES\n");
+		self.page.push_str(&format!("{SECTION_HEADING} EXAMPLES\n"));
 		// TODO
 	}
 }
