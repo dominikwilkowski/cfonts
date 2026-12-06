@@ -2,10 +2,11 @@
 //!
 //! - `source` reads the macro input into [`Docs`]
 //! - `checks` holds every rule the words follow, a broken rule fails the build at the text breaking it
-//! - `fill` fills a screen with the names of its lists while cfonts compiles: it is source for cfonts,
-//!   which [`Expansion`] pastes into the items, and it is compiled here for its tests alone
+//! - `fill` fills a help screen or the man page with the names of its lists while cfonts compiles: it is source
+//!   for cfonts, which [`Expansion`] pastes into the items, and it is compiled here for its tests alone
 //! - `help` lays the words out as the help screen, styled and plain, with a slot where each list of names goes
-//! - `man` writes the words as the roff of the man page, what it cannot write fails the build at the macro call
+//! - `man` writes the words as the roff of the man page, with a slot where each list of names goes as well,
+//!   what it cannot write fails the build at the macro call
 //! - [`Expansion`] writes the items the macro expands to
 
 pub(crate) mod checks;
@@ -37,7 +38,9 @@ const FILL: &str = include_str!("fill.rs");
 /// - `Args::parse`, from a spelling to its option and whether the option takes a value
 /// - `Args::help`, one option's block of the help, a slice of the screen so no word is stored twice
 /// - `Display` for `Args`, the long name the error messages print
-/// - `MAN`, the man page as one string, compiled into test builds alone
+/// - `PAGE`, the man page as the roff writer laid it out, `PAGE_BYTES`, that page with the names in its slots,
+///   and `MAN`, those bytes as text: the three a help screen gets, compiled into test builds alone
+/// - `VERSION_SLOT` and `DATE_SLOT`, what stands in `MAN` for the version and the date, in test builds alone too
 /// - `VALUE_NAMES`, the names of every list, read from the const its path names, and one check per list
 pub(crate) struct Expansion<'a> {
 	docs: &'a Docs,
@@ -107,7 +110,7 @@ impl<'a> Expansion<'a> {
 		let mut lists = TokenStream::new();
 		let mut checks = TokenStream::new();
 
-		// in the order of the options, which is the order the screens keep their slots in
+		// in the order of the options, which is the order the screens and the man page keep their slots in
 		for option in &docs.options {
 			let Values::Names(list, place) = option.values else {
 				continue;
@@ -214,18 +217,38 @@ impl<'a> Expansion<'a> {
 		self.line("}");
 	}
 
-	/// The man page as a string constant, for the tests that hold the committed page to it and write it
+	/// The man page the way a help screen is written: as the roff writer laid it out with a slot where each list
+	/// of names goes, the bytes cfonts fills it into, and those bytes as the string constant the tests hold the
+	/// committed page to and write
+	/// What stands in the page for the version and for the date follows as two constants, a test replaces those
 	fn man(&mut self) -> Result<(), Problem> {
-		let page = Man::generate(self.docs).map_err(|message| Problem { place: None, message })?;
-		let man = format!("pub(crate) const MAN: &str = {page:?};");
+		let (text, slots) = Man::generate(self.docs).map_err(|message| Problem { place: None, message })?;
+		let [open, close, comma] = [Man::NAME_OPEN, Man::NAME_CLOSE, Man::NAMES_COMMA];
+		// a line of the page takes every name of its list, so `wrap` is never reached and repeats the comma
+		let page = format!(
+			"const PAGE: Screen = Screen {{ text: {text:?}, slots: &{slots:?}, lists: &VALUE_NAMES, open: {open:?}, \
+			 close: {close:?}, comma: {comma:?}, wrap: {comma:?}, per_line: usize::MAX }};"
+		);
 
+		self.line("/// The man page as the roff writer laid it out: a slot stands where a list of names goes");
+		self.line("#[cfg(test)]");
+		self.line(page);
+		self.line("/// The bytes of that page once the names of every list stand in their slots");
+		self.line("#[cfg(test)]");
+		self.line("const PAGE_BYTES: [u8; PAGE.length()] = PAGE.filled();");
 		self.line(format!(
 			"/// The man page as roff, `{}` and `{}` stand where the version and the date go",
 			Man::VERSION,
 			Man::DATE
 		));
 		self.line("#[cfg(test)]");
-		self.line(man);
+		self.line("pub(crate) const MAN: &str = Screen::text(&PAGE_BYTES);");
+		self.line("/// The slot of `MAN` the version of the crate is written into");
+		self.line("#[cfg(test)]");
+		self.line(format!("pub(crate) const VERSION_SLOT: &str = {:?};", Man::VERSION));
+		self.line("/// The slot of `MAN` the day the page was written is put into");
+		self.line("#[cfg(test)]");
+		self.line(format!("pub(crate) const DATE_SLOT: &str = {:?};", Man::DATE));
 
 		Ok(())
 	}
@@ -300,11 +323,22 @@ mod tests {
 	}
 
 	#[test]
-	fn the_man_page_is_written_for_test_builds_alone() {
+	fn the_man_page_and_its_slots_are_written_for_test_builds_alone() {
 		let items = Expansion::write(&Docs::fixture()).expect("the fixture writes as roff");
-		let page = Man::generate(&Docs::fixture()).expect("the fixture writes as roff");
+		let (text, slots) = Man::generate(&Docs::fixture()).expect("the fixture writes as roff");
+		let [open, close, comma] = [Man::NAME_OPEN, Man::NAME_CLOSE, Man::NAMES_COMMA];
+		let page = format!(
+			"#[cfg(test)]\nconst PAGE: Screen = Screen {{ text: {text:?}, slots: &{slots:?}, lists: &VALUE_NAMES, \
+			 open: {open:?}, close: {close:?}, comma: {comma:?}, wrap: {comma:?}, per_line: usize::MAX }};\n"
+		);
+		let version = format!("#[cfg(test)]\npub(crate) const VERSION_SLOT: &str = {:?};\n", Man::VERSION);
+		let date = format!("#[cfg(test)]\npub(crate) const DATE_SLOT: &str = {:?};\n", Man::DATE);
 
-		assert!(items.contains(&format!("#[cfg(test)]\npub(crate) const MAN: &str = {page:?};")), "{items}");
+		assert!(items.contains(&page), "{items}");
+		assert!(items.contains("#[cfg(test)]\nconst PAGE_BYTES: [u8; PAGE.length()] = PAGE.filled();\n"), "{items}");
+		assert!(items.contains("#[cfg(test)]\npub(crate) const MAN: &str = Screen::text(&PAGE_BYTES);\n"), "{items}");
+		assert!(items.contains(&version), "{items}");
+		assert!(items.contains(&date), "{items}");
 	}
 
 	// fill::Screen
@@ -410,6 +444,20 @@ mod tests {
 		assert_eq!(str::from_utf8(&filled), Ok("xaby, z"));
 		// text from byte 0 on starts in front of the list that goes in there, text up to byte 0 ends behind it
 		assert_eq!([screen.at(0), screen.end(0), screen.at(2), screen.end(2)], [0, 1, 3, 7]);
+	}
+
+	#[test]
+	fn a_screen_whose_slots_and_lists_do_not_pair_up_is_refused() {
+		// the screen has two lists, so one slot leaves a list over and three leave a slot over
+		for slots in [&[9][..], &[9, 19, 23]] {
+			let screen = fill::Screen { slots, ..PLAIN };
+			let stopped = panic::catch_unwind(|| screen.length()).expect_err("a list or a slot is left over");
+
+			assert_eq!(
+				stopped.downcast_ref::<&str>().copied(),
+				Some("a screen holds a slot for every list of names and no more")
+			);
+		}
 	}
 
 	#[test]

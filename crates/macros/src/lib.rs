@@ -140,7 +140,15 @@ pub fn font(input: TokenStream) -> TokenStream {
 /// impl std::fmt::Display for crate::cli::Args { … }
 ///
 /// #[cfg(test)]
-/// pub(crate) const MAN: &str = "…";
+/// const PAGE: Screen = Screen { text: "…", slots: &[…], lists: &VALUE_NAMES, … };
+/// #[cfg(test)]
+/// const PAGE_BYTES: [u8; PAGE.length()] = PAGE.filled();
+/// #[cfg(test)]
+/// pub(crate) const MAN: &str = Screen::text(&PAGE_BYTES);
+/// #[cfg(test)]
+/// pub(crate) const VERSION_SLOT: &str = "…";
+/// #[cfg(test)]
+/// pub(crate) const DATE_SLOT: &str = "…";
 ///
 /// const VALUE_NAMES: [&[&str]; 1] = [&Align::NAMES];
 /// const _: () = (PLAIN).check(0, 80);
@@ -154,7 +162,11 @@ pub fn font(input: TokenStream) -> TokenStream {
 /// `parse` answers a flag spelling with its option and whether that option takes a value
 /// `help` is one option's block cut out of the screen string,
 /// `Display` prints an option's long name
-/// `MAN` is the man page as roff with a slot for the version and one for the date, test builds alone carry it
+/// The man page is laid out and filled the way a screen is: `PAGE` and `PAGE_BYTES` are to `MAN` what `PLAIN`
+/// and `PLAIN_BYTES` are to `HELP_PLAIN`, so `MAN` is the page as roff with the names of its lists in,
+/// test builds alone carry the three
+/// `VERSION_SLOT` and `DATE_SLOT` are what stands in `MAN` for the version and the date, which a test replaces,
+/// test builds alone carry them as well
 ///
 /// The settings and their grammar are listed in `cli/source.rs`, the rules on the words in `cli/checks.rs`,
 /// the rules on the names of a list in `cli/fill.rs`, the roff writer is `cli/man.rs`

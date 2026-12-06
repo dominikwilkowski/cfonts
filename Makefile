@@ -88,8 +88,8 @@ test: wasm32
 	cargo check --locked -p cfonts --lib --target wasm32-unknown-unknown --no-default-features --features wasm
 	pnpm test
 
-# Writes crates/cfonts/cfonts.1 from the words in crates/cfonts/src/cli/docs.rs, dated today
-# the cargo tests hold the committed page to those words, so run this after changing them or the version
+# Writes crates/cfonts/cfonts.1 from the words in crates/cfonts/src/cli/docs.rs and the names of its lists, dated today
+# the cargo tests hold the committed page to both, so run this after changing the words, a list or the version
 man:
 	CFONTS_MAN_DATE=$$(date +%Y-%m-%d) cargo test --locked -p cfonts --lib -- --ignored --exact cli::docs::tests::write_the_man_page
 

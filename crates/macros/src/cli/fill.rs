@@ -1,8 +1,9 @@
-//! The part of a help screen that cfonts writes while it compiles
+//! The part of a help screen and of the man page that cfonts writes while it compiles
 //!
 //! A list of `values` names the const that holds its names, and a macro cannot read a const
 //! So the macro lays a screen out with a slot where each list goes and hands it over as a [`Screen`],
 //! and the compiler, which can read the const, writes the names into the slots and holds them to their rules
+//! The man page is laid out and handed over the same way, so a screen here is a help screen or that page
 //!
 //! This file is no part of the macro: `cli_docs!` pastes it into its expansion as it stands, as the module `fill`
 //! The macro crate compiles it for its tests alone
@@ -20,7 +21,7 @@ pub(super) struct Screen {
 	/// The names of each list
 	pub(super) lists: &'static [&'static [&'static str]],
 
-	/// What a name stands between, the two codes of an input on a styled screen
+	/// What a name stands between: the codes of an input on a styled help screen, the codes of its font on the man page
 	pub(super) open: &'static str,
 	pub(super) close: &'static str,
 
@@ -74,8 +75,10 @@ impl Screen {
 		offset + self.names_before(offset + 1)
 	}
 
-	/// The bytes of the screen once every list is in
+	/// The bytes of the screen once every list is in, slots and lists that do not pair up stop the build
 	pub(super) const fn length(&self) -> usize {
+		assert!(self.slots.len() == self.lists.len(), "a screen holds a slot for every list of names and no more");
+
 		self.end(self.text.len())
 	}
 
@@ -137,6 +140,7 @@ impl Screen {
 	/// A line is measured the way it is written, from the text in front of the slot on to the text behind it,
 	/// which holds for a plain screen, where no code stands in a line, and for a line with one slot
 	/// A name counts a column for every byte, which is why it holds ASCII alone
+	/// The man page leans on that rule as well: it takes a name as it is written, with nothing escaped
 	pub(super) const fn check(&self, list: usize, width: usize) {
 		let (names, text, slot) = (self.lists[list], self.text.as_bytes(), self.slots[list]);
 		assert!(!names.is_empty(), "this list holds no name, drop `values` or name a const that holds names");

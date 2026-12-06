@@ -4,12 +4,13 @@
 //! the lookup from a flag spelling to its option, the long name an option prints as, and the man page
 //!
 //! The man page is committed as `crates/cfonts/cfonts.1`, a test makes sure drift is detected
-//! After a change to the words or to the version of the crate, `make man` writes it again
+//! After a change to the words, to the names of a list or to the version of the crate, `make man` writes it again
 //!
 //! The settings and their markers are listed in `crates/macros/src/cli/source.rs`
 //! The options stand in the order of [`Args`](crate::cli::Args), which is the order the help prints them in
 //! A list of `values` names the const that holds its names, such as `Font::NAMES`, so the docs hold no copy of a name
-//! The macro cannot read that const, so it leaves a slot in the screen and the compiler writes the names in:
+//! The macro cannot read that const, so it leaves a slot in the screen and in the man page,
+//! and the compiler writes the names in:
 //! a path that names no list of names, or a list that breaks a rule of the help, fails the build at that path
 //!
 //! what it expands to:
@@ -29,7 +30,11 @@
 //! impl ::std::fmt::Display for crate::cli::Args                // `Display` trait impl for each option
 //!
 //! #[cfg(test)]
-//! pub(crate) const MAN: &str = "…";                            // help in roff format as test against the existing `cfonts.1` man page
+//! const PAGE: Screen = …;                                      // the man page, a slot where each list goes
+//! #[cfg(test)]
+//! const PAGE_BYTES: [u8; PAGE.length()] = PAGE.filled();       // ^ with the names in, filled while cfonts compiles
+//! #[cfg(test)]
+//! pub(crate) const MAN: &str = …;                              // help in roff format as test against `cfonts.1`
 //!
 //! const VALUE_NAMES: [&[&str]; 5] = [&Align::NAMES, …];        // the names of every list, by the paths below
 //! const _: () = (PLAIN).check(0, 80);                          // one per list, the rules on its names
