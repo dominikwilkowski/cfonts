@@ -287,7 +287,8 @@ cli_docs! {
 			"Override NO_COLOR and automatic color detection",
 			"`0` or `false` = no ANSI output",
 			"`1`          = true or an empty value: 16 colors",
-			"`2`          = 256 colors. 3: 24-bit color",
+			"`2`          = 256 colors",
+			"`3`          = 24-bit color",
 			"Integers above 3 also select 24-bit color",
 			"Other values select 16 colors, values are case-sensitive",
 		],
@@ -410,23 +411,29 @@ mod tests {
 		/// The column `.in` moves the lines to, until a bare `.in` hands them back to the margin
 		moved: Option<usize>,
 
-		/// Whether a `.TP` is open, a line of it sits on the tag or behind it and no longer at the margin
-		tagged: bool,
+		/// The `.TP` that is open, as the width its lines sit behind the margin, none where the request names none
+		hang: Option<Option<usize>>,
+
+		/// Whether the tag of that `.TP` is still to come, the tag itself sits at the margin
+		tag: bool,
 	}
 
 	impl Layout {
 		/// The column a line ends at when roff prints it as written, nothing for a request and for a line roff wraps
 		fn columns(&mut self, line: &str) -> Option<usize> {
 			let Some(request) = line.strip_prefix('.') else {
+				let hang = if self.tag { None } else { self.hang };
+				self.tag = false;
 				if !self.as_written {
 					return None;
 				}
-				assert!(!self.tagged, "the line {line:?} stands in a `.TP`, where this test cannot place it");
 				let margin = self.indents.iter().fold(MAN_MARGIN, |margin, indent| {
 					margin + indent.expect("a `.RS` without a width stands over a line roff prints as written")
 				});
+				let hang =
+					hang.map_or(0, |width| width.expect("a `.TP` without a width stands over a line roff prints as written"));
 
-				return Some(self.moved.unwrap_or(margin) + Self::width(line));
+				return Some(self.moved.unwrap_or(margin + hang) + Self::width(line));
 			};
 			if request.starts_with("\\\"") {
 				return None;
@@ -445,19 +452,22 @@ mod tests {
 				"nf" => self.as_written = true,
 				"fi" => self.as_written = false,
 				"in" => self.moved = argument(),
-				"TP" => self.tagged = true,
-				"PP" => self.tagged = false,
+				"TP" => {
+					self.hang = Some(argument());
+					self.tag = true;
+				}
+				"PP" => self.hang = None,
 				"RS" => {
 					self.indents.push(argument());
-					self.tagged = false;
+					self.hang = None;
 				}
 				"RE" => {
 					self.indents.pop();
-					self.tagged = false;
+					self.hang = None;
 				}
 				"SH" => {
 					self.indents.clear();
-					self.tagged = false;
+					self.hang = None;
 				}
 				"TH" | "br" => {}
 				_ => panic!("the man page uses `.{name}`, tell this test what that request does to a line"),

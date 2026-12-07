@@ -391,4 +391,42 @@ $ cfonts \-\-help
 .RE
 .RE
 .SH ENVIRONMENT
+.TP 4
+\fBFORCE_SIZE\fR
+.nf
+Set the layout width in terminal columns.
+Accepts decimal digits from \fB0\fR through \fB65535\fR
+\fB0\fR removes the canvas width limit; \fB\-\-max\-length\fR still applies
+Invalid values are ignored, \fBCOLUMNS\fR is not read
+Otherwise use the measured terminal width fallback to \fB80\fR columns
+.fi
+.TP 4
+\fBFORCE_COLOR\fR
+.nf
+Override NO_COLOR and automatic color detection
+\fB0\fR or \fBfalse\fR = no ANSI output
+\fB1\fR          = true or an empty value: 16 colors
+\fB2\fR          = 256 colors
+\fB3\fR          = 24\-bit color
+Integers above 3 also select 24\-bit color
+Other values select 16 colors, values are case\-sensitive
+.fi
+.TP 4
+\fBNO_COLOR\fR
+.nf
+A nonempty value disables colors and ANSI text styles
+An empty value is ignored, \fBFORCE_COLOR\fR takes precedence
+.fi
+.TP 4
+\fBAutomatic color detection\fR
+.nf
+Terminal hints:
+    \fBTERM\fR, \fBCOLORTERM\fR, \fBTERM_PROGRAM\fR, \fBTERM_PROGRAM_VERSION\fR, \fBTMUX\fR
+CI hints
+    \fBCI\fR, \fBCI_NAME\fR, \fBTEAMCITY_VERSION\fR, \fBTF_BUILD\fR, \fBAGENT_NAME\fR,
+    \fBAPPVEYOR\fR, \fBBUILDKITE\fR, \fBCIRCLECI\fR, \fBDRONE\fR, \fBGITEA_ACTIONS\fR,
+    \fBGITHUB_ACTIONS\fR, \fBGITLAB_CI\fR, \fBTRAVIS\fR
+(Normally supplied by your terminal, multiplexer or CI)
+\fBFORCE_COLOR\fR and \fBNO_COLOR\fR take precedence over these hints
+.fi
 .SH EXAMPLES

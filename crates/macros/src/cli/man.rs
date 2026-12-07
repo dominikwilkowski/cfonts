@@ -78,7 +78,9 @@
 //! So the body of an entry holds its first line only, and everything after it sits in one `.RS` block,
 //! which lands on the body column and gives every deeper block a margin to count from
 //!
-//! Use `mandoc -T lint crates/cfonts/cfonts.1` to lint result
+//! Lint the resulting manpage via:
+//! - `mandoc -T lint crates/cfonts/cfonts.1`
+//! - `groff -Kutf8 -Tutf8 -man -ww -z crates/cfonts/cfonts.1`
 
 use std::fmt;
 
@@ -393,7 +395,23 @@ impl<'a> Man<'a> {
 	// Adding environment
 	fn environment(&mut self) {
 		self.page.push_str(&format!("{SECTION_HEADING} ENVIRONMENT\n"));
-		// TODO
+		for env in self.docs.environment.iter() {
+			self.page.push_str(&format!("{TAGGED_PARAGRAPH}{FMT_BOLD}"));
+			self.parse_insert(&env.name);
+			self.page.push_str(&format!("{FMT_DEFAULT}\n{NO_FILL}"));
+			let mut is_first_line = true;
+			for line in &env.lines {
+				if !is_first_line {
+					self.page.push('\n');
+				}
+				is_first_line = false;
+				if line.deeper {
+					self.page.push_str("    ");
+				}
+				self.parse_insert(&line.text);
+			}
+			self.page.push_str(&format!("\n{FILL}"));
+		}
 	}
 
 	// Adding examples
@@ -406,7 +424,7 @@ impl<'a> Man<'a> {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::cli::source::Marks;
+	use crate::cli::source::{Line, Marks};
 
 	#[test]
 	fn the_page_opens_with_the_title_line_and_its_two_slots() {
@@ -776,5 +794,111 @@ mod tests {
 		man.options();
 
 		assert!(man.page.contains("Align the output\n.RS 4\n\\fB0\\fR is no alignment\n.PP\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn environment_lists_a_variable_from_its_name_to_its_last_line() {
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.environment();
+
+		assert_eq!(
+			man.page,
+			concat!(
+				".SH ENVIRONMENT\n",
+				".TP 4\n",
+				"\\fBFORCE_COLOR\\fR\n",
+				".nf\n",
+				"Override \\fBNO_COLOR\\fR\n",
+				"    \\fBTERM\\fR, \\fBCI\\fR\n",
+				".fi\n",
+			)
+		);
+	}
+
+	#[test]
+	fn environment_writes_one_entry_per_variable_in_the_order_of_the_docs() {
+		let mut docs = Docs::fixture();
+		let mut second = docs.environment[0].clone();
+		second.name = Text::read("NO_COLOR", Marks::None, 0).expect("a name reads no marker");
+		docs.environment.push(second);
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.environment();
+
+		let entries: Vec<&str> = man.page.split(".TP 4\n").collect();
+
+		assert_eq!(entries.len(), 3, "{}", man.page);
+		assert_eq!(entries[0], ".SH ENVIRONMENT\n");
+		assert!(entries[1].starts_with("\\fBFORCE_COLOR\\fR\n"), "{}", entries[1]);
+		assert!(entries[2].starts_with("\\fBNO_COLOR\\fR\n"), "{}", entries[2]);
+		for entry in &entries[1..] {
+			assert!(entry.ends_with(".fi\n"), "{entry}");
+		}
+	}
+
+	#[test]
+	fn environment_escapes_the_hyphen_of_a_name() {
+		let mut docs = Docs::fixture();
+		docs.environment[0].name = Text::read("FORCE-COLOR", Marks::None, 0).expect("a name reads no marker");
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.environment();
+
+		assert!(man.page.contains(".TP 4\n\\fBFORCE\\-COLOR\\fR\n.nf\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn environment_sets_the_lines_of_a_nested_list_four_columns_in() {
+		let all = |source: &str| Text::read(source, Marks::All, 0).expect("the markers close");
+		let mut docs = Docs::fixture();
+		docs.environment[0].lines = vec![
+			Line { text: all("Terminal hints:"), deeper: false },
+			Line { text: all("`TERM`, `TMUX`"), deeper: true },
+			Line { text: all("`COLORTERM`"), deeper: true },
+			Line { text: all("Back at the margin"), deeper: false },
+		];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.environment();
+
+		assert!(
+			man.page.contains(concat!(
+				".nf\n",
+				"Terminal hints:\n",
+				"    \\fBTERM\\fR, \\fBTMUX\\fR\n",
+				"    \\fBCOLORTERM\\fR\n",
+				"Back at the margin\n",
+				".fi\n",
+			)),
+			"{}",
+			man.page
+		);
+	}
+
+	#[test]
+	fn environment_writes_a_line_with_its_marks() {
+		let mut docs = Docs::fixture();
+		docs.environment[0].lines[0].text =
+			Text::read("`0` removes the limit, *max length* _still_ applies", Marks::All, 0).expect("the markers close");
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.environment();
+
+		assert!(
+			man.page.contains(".nf\n\\fB0\\fR removes the limit, \\fBmax length\\fR \\fIstill\\fR applies\n"),
+			"{}",
+			man.page
+		);
+	}
+
+	#[test]
+	fn environment_guards_a_line_that_starts_with_a_dot() {
+		let all = |source: &str| Text::read(source, Marks::All, 0).expect("the markers close");
+		let mut docs = Docs::fixture();
+		docs.environment[0].lines = vec![
+			Line { text: all(".cfonts is read first"), deeper: false },
+			Line { text: all(".config after it"), deeper: false },
+		];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.environment();
+
+		assert!(man.page.contains(".nf\n\\&.cfonts is read first\n\\&.config after it\n.fi\n"), "{}", man.page);
 	}
 }
