@@ -326,13 +326,15 @@ impl<'a> Man<'a> {
 
 			// scope
 			if !option.scope.is_empty() {
-				self.page.push_str(FMT_ITALIC);
+				self.italic += 1;
 				let mut scope_iter = option.scope.iter().peekable();
 				while let Some(scope) = scope_iter.next() {
 					self.parse_insert(scope);
 					if scope_iter.peek().is_some() {
 						self.page.push_str(&format!("\n{BREAK}\n"));
 					} else {
+						self.italic -= 1;
+						self.font();
 						self.page.push('\n');
 					}
 				}
@@ -340,7 +342,9 @@ impl<'a> Man<'a> {
 
 			// description
 			if !option.description.is_empty() {
-				self.page.push_str(&format!("{FMT_DEFAULT}\n{BREAK}\n"));
+				if !option.scope.is_empty() {
+					self.page.push_str(&format!("{BREAK}\n"));
+				}
 				let mut description_iter = option.description.iter().peekable();
 				while let Some(description) = description_iter.next() {
 					self.parse_insert(description);

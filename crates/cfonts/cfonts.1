@@ -45,8 +45,7 @@ The \fB|\fR character within text starts a new line
 \fB\-\-align\fR, \fB\-a\fR
 Align the output horizontally
 .RS 4
-\fIThis will apply globally
-\fR
+\fIThis will apply globally\fR
 .br
 The output aligns within the width of your terminal
 .PP
@@ -67,8 +66,7 @@ $ cfonts hello \-\-align right \-\-font tiny
 \fB\-\-valign\fR, \fB\-y\fR
 Align the output vertically against another text block
 .RS 4
-\fIThis will apply globally
-\fR
+\fIThis will apply globally\fR
 .br
 Blocks of different heights on one line meet at their top,
 .br
@@ -91,8 +89,7 @@ $ cfonts \-\-valign middle Big \-\-next " small" \-\-font console
 \fB\-\-spaceless\fR, \fB\-s\fR
 Remove the padding around the output
 .RS 4
-\fIThis will apply globally
-\fR
+\fIThis will apply globally\fR
 .br
 Without it two empty lines pad the output above and below
 .PP
@@ -108,8 +105,7 @@ $ cfonts hello \-\-spaceless \-\-font console
 \fB\-\-max\-length\fR, \fB\-m\fR
 Limit the characters per line
 .RS 4
-\fIThis will apply globally
-\fR
+\fIThis will apply globally\fR
 .br
 Text wraps onto the next line after this many characters
 .br
@@ -132,8 +128,7 @@ $ cfonts "a long line of text" \-\-max\-length 10 \-\-word\-wrap
 \fB\-\-stdin\fR
 Read the text from stdin instead of passing it as an argument
 .RS 4
-\fIThis will apply only to the first block
-\fR
+\fIThis will apply only to the first block\fR
 .br
 A bare pipe into cfonts reads stdin without the flag
 .PP
@@ -149,8 +144,7 @@ $ echo "Hello " | cfonts \-\-stdin \-\-next World
 \fB\-\-raw\-mode\fR, \fB\-r\fR
 End lines with \er\en instead of \en
 .RS 4
-\fIThis will apply globally
-\fR
+\fIThis will apply globally\fR
 .br
 For raw terminal modes and tools that expect Windows line ends
 .PP
@@ -165,8 +159,7 @@ $ cfonts hello \-\-raw\-mode
 \fB\-\-independent\-gradient\fR, \fB\-i\fR
 Restart every gradient fresh on every line
 .RS 4
-\fIThis will apply globally
-\fR
+\fIThis will apply globally\fR
 .br
 Without it a gradient ramps once across every line of the output
 .PP
@@ -182,8 +175,6 @@ $ cfonts "one|two" \-\-colors red:yellow:green \-\-independent\-gradient
 \fB\-\-next\fR, \fB\-n\fR
 Start the next text block
 .RS 4
-\fR
-.br
 Font, colors, spacing and wrap options after it style that block only,
 .br
 blocks share one line and meet at the row \fB\-\-valign\fR picks
@@ -205,8 +196,6 @@ $ cfonts Logo \-\-font chrome \-\-next " v4" \-\-font console \-\-valign bottom
 \fB\-\-next\-stdin\fR
 Start the next text block, filled from stdin
 .RS 4
-\fR
-.br
 Font, colors, spacing and wrap options after it style that block only
 .PP
 Examples:
@@ -221,8 +210,7 @@ $ cat name.txt | cfonts "Hi " \-\-next\-stdin \-\-font tiny
 \fB\-\-font\fR, \fB\-f\fR
 Set the font
 .RS 4
-\fIApplies to the current text block
-\fR
+\fIApplies to the current text block\fR
 .br
 Every block can use its own font
 .PP
@@ -245,8 +233,7 @@ Set the font colors or a gradient
 .RS 4
 \fIOn the first text block this sets the colors for all blocks,
 .br
-after \fB\-\-next\fR it colors only that block
-\fR
+after \f(BI\-\-next\fI it colors only that block\fR
 .br
 Colors can be specified as names or hex values like \fB#ff8800\fR or \fB#f80\fR
 .br
@@ -279,8 +266,7 @@ $ cfonts Hi \-\-colors red\-blue \-\-next " there" \-\-colors system
 \fB\-\-background\fR, \fB\-b\fR
 Set the background color or a gradient
 .RS 4
-\fIThis will apply globally
-\fR
+\fIThis will apply globally\fR
 .br
 Background colors can be specified as names
 .br
@@ -311,8 +297,7 @@ $ cfonts hello \-\-background red:yellow:green \-\-spaceless
 \fB\-\-letter\-spacing\fR, \fB\-l\fR
 Set the space between letters
 .RS 4
-\fIApplies to the current text block
-\fR
+\fIApplies to the current text block\fR
 .br
 \fB0\fR removes the gap the font puts between letters
 .PP
@@ -333,8 +318,7 @@ $ cfonts hello \-\-letter\-spacing 0 \-\-font tiny
 \fB\-\-line\-height\fR, \fB\-z\fR
 Set the space between lines
 .RS 4
-\fIApplies to the current text block
-\fR
+\fIApplies to the current text block\fR
 .br
 Text wraps automatically.
 .br
@@ -356,8 +340,7 @@ $ cfonts "one|two" \-\-line\-height 3
 \fB\-\-word\-wrap\fR, \fB\-w\fR
 Wrap whole words at the end of lines
 .RS 4
-\fIApplies to the current text block
-\fR
+\fIApplies to the current text block\fR
 .br
 Without it a line breaks wherever the width runs out
 .PP
@@ -384,8 +367,6 @@ $ cfonts \-\-version
 \fB\-\-demo\fR, \fB\-d\fR
 Print a demo of all fonts and exit
 .RS 4
-\fR
-.br
 Colors and gradients apply to every font of the demo
 .PP
 Examples:
