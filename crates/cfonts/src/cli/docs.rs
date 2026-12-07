@@ -366,6 +366,12 @@ mod tests {
 	/// The variable `make man` hands today's date over in
 	const DATE_VARIABLE: &str = "CFONTS_MAN_DATE";
 
+	/// The columns of the window the man page is written for
+	const MAN_WIDTH: usize = 90;
+
+	/// How far in `man` starts the text of a section, the width of every open `.RS` adds to it
+	const MAN_MARGIN: usize = 5;
+
 	/// The vocabulary of the command line, written a second time: every option with its long name and its short letters
 	/// The docs above are the source, this table is what holds them to the spellings users type
 	const SPELLINGS: [(Args, &str, &[&str]); 18] = [
@@ -388,6 +394,115 @@ mod tests {
 		(Args::Demo, "demo", &["d"]),
 		(Args::Help, "help", &["h"]),
 	];
+
+	/// Where roff puts the lines of the man page: whether it still wraps them, and how far in they start
+	///
+	/// It reads the requests and escapes the roff writer uses and stops at anything else,
+	/// so what the writer learns is taught here first
+	#[derive(Default)]
+	struct Layout {
+		/// Whether a line prints as it is written, which holds from `.nf` to `.fi`
+		as_written: bool,
+
+		/// The width of every `.RS` that is open, none where the request names no width
+		indents: Vec<Option<usize>>,
+
+		/// The column `.in` moves the lines to, until a bare `.in` hands them back to the margin
+		moved: Option<usize>,
+
+		/// Whether a `.TP` is open, a line of it sits on the tag or behind it and no longer at the margin
+		tagged: bool,
+	}
+
+	impl Layout {
+		/// The column a line ends at when roff prints it as written, nothing for a request and for a line roff wraps
+		fn columns(&mut self, line: &str) -> Option<usize> {
+			let Some(request) = line.strip_prefix('.') else {
+				if !self.as_written {
+					return None;
+				}
+				assert!(!self.tagged, "the line {line:?} stands in a `.TP`, where this test cannot place it");
+				let margin = self.indents.iter().fold(MAN_MARGIN, |margin, indent| {
+					margin + indent.expect("a `.RS` without a width stands over a line roff prints as written")
+				});
+
+				return Some(self.moved.unwrap_or(margin) + Self::width(line));
+			};
+			if request.starts_with("\\\"") {
+				return None;
+			}
+			let mut words = request.split_whitespace();
+			let name = words.next().unwrap_or_default();
+			// a width is a plain number of columns, a sign or a unit is a form this test has not been told about
+			let mut argument = || {
+				let width = words.next()?;
+				assert!(width.bytes().all(|byte| byte.is_ascii_digit()), "tell this test what the width in {line:?} means");
+
+				width.parse::<usize>().ok()
+			};
+
+			match name {
+				"nf" => self.as_written = true,
+				"fi" => self.as_written = false,
+				"in" => self.moved = argument(),
+				"TP" => self.tagged = true,
+				"PP" => self.tagged = false,
+				"RS" => {
+					self.indents.push(argument());
+					self.tagged = false;
+				}
+				"RE" => {
+					self.indents.pop();
+					self.tagged = false;
+				}
+				"SH" => {
+					self.indents.clear();
+					self.tagged = false;
+				}
+				"TH" | "br" => {}
+				_ => panic!("the man page uses `.{name}`, tell this test what that request does to a line"),
+			}
+
+			None
+		}
+
+		/// The columns a line takes once roff has read its escapes
+		fn width(line: &str) -> usize {
+			let mut columns = 0;
+			let mut characters = line.chars();
+
+			while let Some(character) = characters.next() {
+				if character != '\\' {
+					// a character of ASCII and a block of the banner take one column, a tab or a wide character would not
+					let narrow =
+						character == ' ' || character.is_ascii_graphic() || ('\u{2500}'..='\u{259F}').contains(&character);
+					assert!(narrow, "the man page holds {character:?} in {line:?}, tell this test how many columns it takes");
+					columns += 1;
+					continue;
+				}
+				match characters.next() {
+					// a font takes no room, `\fB` or by a name of two letters `\f(BI`
+					Some('f') => {
+						if characters.next() == Some('(') {
+							characters.nth(1);
+						}
+					}
+					// neither does `\&`
+					Some('&') => {}
+					// a character by its name prints one character, `\(aq`, and so do `\-` and `\e`
+					Some('(') => {
+						characters.nth(1);
+						columns += 1;
+					}
+					Some('-' | 'e') => columns += 1,
+					Some(escape) => panic!("{line:?} holds the escape `\\{escape}`, tell this test how wide it prints"),
+					None => panic!("{line:?} ends on a backslash, tell this test what roff makes of that"),
+				}
+			}
+
+			columns
+		}
+	}
 
 	// HELP_STYLED, HELP_PLAIN
 
@@ -498,6 +613,22 @@ mod tests {
 	fn the_man_page_leaves_a_slot_for_the_version_and_one_for_the_date() {
 		assert!(MAN.contains(VERSION_SLOT), "the roff writer spells the version as {VERSION_SLOT}");
 		assert_eq!(MAN.matches(DATE_SLOT).count(), 1, "the roff writer spells the date once, as {DATE_SLOT}");
+	}
+
+	#[test]
+	fn no_line_roff_prints_as_written_runs_past_the_width_of_the_man_page() {
+		let mut layout = Layout::default();
+
+		for (index, line) in MAN.lines().enumerate() {
+			let number = index + 1;
+
+			if let Some(columns) = layout.columns(line) {
+				assert!(
+					columns <= MAN_WIDTH,
+					"line {number} of the man page ends at column {columns}, the page holds {MAN_WIDTH}: {line:?}"
+				);
+			}
+		}
 	}
 
 	#[test]

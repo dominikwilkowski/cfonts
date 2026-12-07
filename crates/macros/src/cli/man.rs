@@ -88,20 +88,20 @@ use crate::cli::source::{Docs, Mark, Part, Text, Values};
 const MANUAL: &str = "User Commands";
 
 /// What a command starts with in examples
-const _PROMPT: &str = "$ ";
+const PROMPT: &str = "$ ";
 /// What the start of the line is if the example command is too long and wraps into the next line
 const _PROMPT_CONTINUATION: &str = "  ";
 
 /// ROFF commands alias
 const TITLE_HEADING: &str = ".TH";
 const SECTION_HEADING: &str = ".SH";
-const PARAGRAPH: &str = ".PP";
-const TAGGED_PARAGRAPH: &str = ".TP";
-const INDENT_START: &str = ".RS\n";
+const PARAGRAPH: &str = ".PP\n";
+const TAGGED_PARAGRAPH: &str = ".TP 4\n";
+const INDENT_START: &str = ".RS 4\n";
 const INDENT_END: &str = ".RE\n";
 const BREAK: &str = ".br";
-const FILL: &str = ".fi";
-const NO_FILL: &str = ".nf";
+const FILL: &str = ".fi\n";
+const NO_FILL: &str = ".nf\n";
 
 /// ROFF formatting alias
 const FMT_DEFAULT: &str = r#"\fR"#;
@@ -218,18 +218,16 @@ impl<'a> Man<'a> {
 	fn banner(&mut self) {
 		self.page.push_str(NO_FILL);
 		self.page.push_str(concat!(
-			"\n",
 			".in 0\n",
-			"     ██████╗ ███████╗  ██████╗  ███╗   ██╗ ████████╗ ███████╗\n",
-			"    ██╔════╝ ██╔════╝ ██╔═══██╗ ████╗  ██║ ╚══██╔══╝ ██╔════╝\n",
-			"    ██║      █████╗   ██║   ██║ ██╔██╗ ██║    ██║    ███████╗\n",
-			"    ██║      ██╔══╝   ██║   ██║ ██║╚██╗██║    ██║    ╚════██║\n",
-			"    ╚██████╗ ██║      ╚██████╔╝ ██║ ╚████║    ██║    ███████║\n",
-			"     ╚═════╝ ╚═╝       ╚═════╝  ╚═╝  ╚═══╝    ╚═╝    ╚══════╝\n",
+			"      ██████╗ ███████╗  ██████╗  ███╗   ██╗ ████████╗ ███████╗\n",
+			"     ██╔════╝ ██╔════╝ ██╔═══██╗ ████╗  ██║ ╚══██╔══╝ ██╔════╝\n",
+			"     ██║      █████╗   ██║   ██║ ██╔██╗ ██║    ██║    ███████╗\n",
+			"     ██║      ██╔══╝   ██║   ██║ ██║╚██╗██║    ██║    ╚════██║\n",
+			"     ╚██████╗ ██║      ╚██████╔╝ ██║ ╚████║    ██║    ███████║\n",
+			"      ╚═════╝ ╚═╝       ╚═════╝  ╚═╝  ╚═══╝    ╚═╝    ╚══════╝\n",
 			".in\n",
 		));
 		self.page.push_str(FILL);
-		self.page.push('\n');
 	}
 
 	/// The name section, the one line `whatis` and `man -k` index
@@ -284,12 +282,12 @@ impl<'a> Man<'a> {
 
 	// Adding synopsis
 	fn synopsis(&mut self) {
-		self.page.push_str(&format!("{SECTION_HEADING} SYNOPSIS\n{NO_FILL}\n"));
+		self.page.push_str(&format!("{SECTION_HEADING} SYNOPSIS\n{NO_FILL}"));
 		for text in self.docs.synopsis.iter() {
 			self.parse_insert(text);
 			self.page.push('\n');
 		}
-		self.page.push_str(&format!("{FILL}\n"));
+		self.page.push_str(FILL);
 	}
 
 	// Adding description
@@ -310,7 +308,7 @@ impl<'a> Man<'a> {
 		self.page.push_str(&format!("{SECTION_HEADING} OPTIONS\n"));
 		for option in self.docs.options.iter() {
 			// long flags
-			self.page.push_str(&format!("{TAGGED_PARAGRAPH}\n{FMT_BOLD}"));
+			self.page.push_str(&format!("{TAGGED_PARAGRAPH}{FMT_BOLD}"));
 			self.escape_insert("--");
 			self.escape_insert(&option.long);
 
@@ -324,8 +322,7 @@ impl<'a> Man<'a> {
 			// title
 			self.page.push_str(&format!("{FMT_DEFAULT}\n"));
 			self.parse_insert(&option.title);
-			self.page.push('\n');
-			self.page.push_str(INDENT_START);
+			self.page.push_str(&format!("\n{INDENT_START}"));
 
 			// scope
 			if !option.scope.is_empty() {
@@ -335,39 +332,57 @@ impl<'a> Man<'a> {
 					self.parse_insert(scope);
 					if scope_iter.peek().is_some() {
 						self.page.push_str(&format!("\n{BREAK}\n"));
+					} else {
+						self.page.push('\n');
 					}
 				}
 			}
 
 			// description
-			self.page.push_str(&format!("{FMT_DEFAULT}\n{BREAK}\n"));
-			let mut description_iter = option.description.iter().peekable();
-			while let Some(description) = description_iter.next() {
-				self.parse_insert(description);
-				if description_iter.peek().is_some() {
-					self.page.push_str(&format!("\n{BREAK}\n"));
+			if !option.description.is_empty() {
+				self.page.push_str(&format!("{FMT_DEFAULT}\n{BREAK}\n"));
+				let mut description_iter = option.description.iter().peekable();
+				while let Some(description) = description_iter.next() {
+					self.parse_insert(description);
+					if description_iter.peek().is_some() {
+						self.page.push_str(&format!("\n{BREAK}\n"));
+					} else {
+						self.page.push('\n');
+					}
 				}
 			}
 
 			// allowed values
-			self.page.push('\n');
 			match &option.values {
 				Values::Names(_, _) => {
-					self.page.push_str(&format!("{PARAGRAPH}\nPossible arguments:\n{INDENT_START}"));
+					self.page.push_str(&format!("{PARAGRAPH}Possible arguments:\n{INDENT_START}"));
 					self.slots.push(self.page.len());
 					self.page.push_str(&format!("\n{INDENT_END}"));
 				}
 				Values::Free(values) => {
-					self.page.push_str(&format!("{PARAGRAPH}\nPossible arguments:\n{INDENT_START}"));
+					self.page.push_str(&format!("{PARAGRAPH}Possible arguments:\n{INDENT_START}"));
 					self.parse_insert(values);
 					self.page.push_str(&format!("\n{INDENT_END}"));
 				}
 				Values::None => {}
 			}
-			self.page.push_str(&format!("\n{INDENT_END}\n"));
 
 			// examples
-			// TODO
+			if !option.examples.is_empty() {
+				self.page.push_str(&format!(
+					"{PARAGRAPH}Example{}:\n{INDENT_START}{NO_FILL}",
+					if option.examples.len() > 1 { "s" } else { "" }
+				));
+
+				for example in &option.examples {
+					self.page.push_str(PROMPT);
+					self.parse_insert(example);
+					self.page.push('\n');
+				}
+				self.page.push_str(&format!("{FILL}{INDENT_END}"));
+			}
+
+			self.page.push_str(INDENT_END);
 		}
 	}
 
@@ -387,6 +402,7 @@ impl<'a> Man<'a> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::cli::source::Marks;
 
 	#[test]
 	fn the_page_opens_with_the_title_line_and_its_two_slots() {
@@ -514,5 +530,247 @@ mod tests {
 		man.description();
 
 		assert_eq!(man.page, ".SH DESCRIPTION\nRender text\n.br\nUse \\fB\\-\\-next\\fR for another block\n");
+	}
+
+	#[test]
+	fn options_list_a_switch_from_its_flags_to_its_one_example() {
+		let mut docs = Docs::fixture();
+		docs.options.remove(0);
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert_eq!(
+			man.page,
+			concat!(
+				".SH OPTIONS\n",
+				".TP 4\n",
+				"\\fB\\-\\-version\\fR, \\fB\\-v\\fR, \\fB\\-V\\fR\n",
+				"Print the version and exit\n",
+				".RS 4\n",
+				".PP\n",
+				"Example:\n",
+				".RS 4\n",
+				".nf\n",
+				"$ cfonts \\-\\-version\n",
+				".fi\n",
+				".RE\n",
+				".RE\n",
+			)
+		);
+	}
+
+	#[test]
+	fn options_write_one_block_per_option_in_the_order_of_the_docs() {
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		let blocks: Vec<&str> = man.page.split(".TP 4\n").collect();
+
+		assert_eq!(blocks.len(), 3, "{}", man.page);
+		assert_eq!(blocks[0], ".SH OPTIONS\n");
+		assert!(blocks[1].starts_with("\\fB\\-\\-align\\fR, \\fB\\-a\\fR\n"), "{}", blocks[1]);
+		assert!(blocks[2].starts_with("\\fB\\-\\-version\\fR, \\fB\\-v\\fR, \\fB\\-V\\fR\n"), "{}", blocks[2]);
+		for block in &blocks[1..] {
+			assert!(block.ends_with(".RE\n"), "{block}");
+		}
+	}
+
+	#[test]
+	fn options_escape_the_hyphens_of_a_long_flag() {
+		let mut docs = Docs::fixture();
+		docs.options[0].long = String::from("max-length");
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains(".TP 4\n\\fB\\-\\-max\\-length\\fR, \\fB\\-a\\fR\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_write_a_long_flag_alone_where_no_short_one_stands() {
+		let mut docs = Docs::fixture();
+		docs.options[0].shorts.clear();
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains(".TP 4\n\\fB\\-\\-align\\fR\nAlign the output\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_break_between_the_lines_of_a_scope_and_of_a_description() {
+		let all = |source: &str| Text::read(source, Marks::All, 0).expect("the markers close");
+		let mut docs = Docs::fixture();
+		docs.options[0].scope = vec![all("Applies to the first block"), all("and to no other")];
+		docs.options[0].description = vec![all("One line"), all("and `another`")];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains("\\fIApplies to the first block\n.br\nand to no other"), "{}", man.page);
+		assert!(man.page.contains(".br\nOne line\n.br\nand \\fBanother\\fR\n.PP\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_end_a_description_before_the_examples_of_a_switch() {
+		let mut docs = Docs::fixture();
+		docs.options[0].values = Values::None;
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains("\\fB0\\fR is no alignment\n.PP\nExamples:\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_open_the_values_right_under_the_title_where_nothing_else_stands() {
+		let mut docs = Docs::fixture();
+		docs.options[1].values = Values::Names(1, 0);
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains("Print the version and exit\n.RS 4\n.PP\nPossible arguments:\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_write_a_line_of_sample_values_with_its_marks() {
+		let mut docs = Docs::fixture();
+		docs.options[0].values =
+			Values::Free(Text::read("`0`, `10`, `20`...", Marks::All, 0).expect("the backticks close"));
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(
+			man.page.contains(concat!(
+				"is no alignment\n",
+				".PP\n",
+				"Possible arguments:\n",
+				".RS 4\n",
+				"\\fB0\\fR, \\fB10\\fR, \\fB20\\fR...\n",
+				".RE\n",
+				".PP\n",
+			)),
+			"{}",
+			man.page
+		);
+	}
+
+	#[test]
+	fn options_leave_a_slot_where_the_names_of_a_list_go() {
+		let mut docs = Docs::fixture();
+		docs.options[1].values = Values::Names(1, 0);
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		// one slot for every list, in the order of the options, each inside the block of its option
+		let second = man.page.rfind(".TP 4\n").expect("the fixture holds two options");
+
+		assert_eq!(man.slots.len(), 2);
+		assert!(man.slots[0] < second && second < man.slots[1], "{:?} around {second}", man.slots);
+		for slot in &man.slots {
+			assert!(man.page[..*slot].ends_with(".PP\nPossible arguments:\n.RS 4\n"), "{}", &man.page[..*slot]);
+			assert!(man.page[*slot..].starts_with("\n.RE\n"), "{}", &man.page[*slot..]);
+		}
+	}
+
+	#[test]
+	fn options_leave_no_slot_where_no_list_of_names_stands() {
+		let mut docs = Docs::fixture();
+		docs.options[0].values =
+			Values::Free(Text::read("`0`, `10`, `20`...", Marks::All, 0).expect("the backticks close"));
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.slots.is_empty(), "{:?}", man.slots);
+	}
+
+	#[test]
+	fn options_write_a_command_as_typed_behind_the_prompt() {
+		let mut docs = Docs::fixture();
+		docs.options[0].examples =
+			vec![Text::read(r"echo `date` | cfonts --align left \", Marks::None, 0).expect("a command reads no marker")];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(
+			man.page.contains(".PP\nExample:\n.RS 4\n.nf\n$ echo \\(gadate\\(ga | cfonts \\-\\-align left \\e\n.fi\n.RE\n"),
+			"{}",
+			man.page
+		);
+	}
+
+	#[test]
+	fn options_list_an_option_from_its_flags_to_its_examples() {
+		let mut docs = Docs::fixture();
+		docs.options.truncate(1);
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert_eq!(
+			man.page,
+			concat!(
+				".SH OPTIONS\n",
+				".TP 4\n",
+				"\\fB\\-\\-align\\fR, \\fB\\-a\\fR\n",
+				"Align the output\n",
+				".RS 4\n",
+				"\\fIThis will apply globally\\fR\n",
+				".br\n",
+				"\\fB0\\fR is no alignment\n",
+				".PP\n",
+				"Possible arguments:\n",
+				".RS 4\n",
+				"\n",
+				".RE\n",
+				".PP\n",
+				"Examples:\n",
+				".RS 4\n",
+				".nf\n",
+				"$ cfonts hello \\-\\-align center\n",
+				"$ cfonts hi \\-\\-align right\n",
+				".fi\n",
+				".RE\n",
+				".RE\n",
+			)
+		);
+	}
+
+	#[test]
+	fn options_keep_a_scope_italic_behind_a_mark() {
+		let mut docs = Docs::fixture();
+		docs.options[0].scope =
+			vec![Text::read("after `--next` it colors only that block", Marks::All, 0).expect("the backticks close")];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains(".RS 4\n\\fIafter \\f(BI\\-\\-next\\fI it colors only that block\\fR\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_end_the_italic_of_a_scope_where_no_description_follows() {
+		let mut docs = Docs::fixture();
+		docs.options[0].description.clear();
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains(".RS 4\n\\fIThis will apply globally\\fR\n.PP\nPossible arguments:\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_end_the_italic_of_a_scope_right_before_the_examples() {
+		let mut docs = Docs::fixture();
+		docs.options[0].description.clear();
+		docs.options[0].values = Values::None;
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains(".RS 4\n\\fIThis will apply globally\\fR\n.PP\nExamples:\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn options_start_a_description_right_under_the_title_where_no_scope_stands() {
+		let mut docs = Docs::fixture();
+		docs.options[0].scope.clear();
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.contains("Align the output\n.RS 4\n\\fB0\\fR is no alignment\n.PP\n"), "{}", man.page);
 	}
 }
