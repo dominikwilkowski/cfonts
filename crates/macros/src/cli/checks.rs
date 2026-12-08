@@ -88,7 +88,7 @@ impl<'a> Rules<'a> {
 			texts.extend(variable.lines.iter().map(|line| &line.text));
 		}
 		for example in &docs.examples {
-			texts.push(&example.note);
+			texts.push(&example.comment);
 			texts.extend(example.commands.iter().flatten());
 		}
 

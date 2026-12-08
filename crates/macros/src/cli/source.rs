@@ -232,10 +232,10 @@ pub(crate) struct Variable {
 	pub(crate) lines: Vec<Line>,
 }
 
-/// One group of example commands under the note on what it shows
+/// One group of example commands under the comment on what it shows
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Example {
-	pub(crate) note: Text,
+	pub(crate) comment: Text,
 
 	/// Every command as the lines it is typed over, most hold one
 	pub(crate) commands: Vec<Vec<Text>>,
@@ -557,7 +557,7 @@ impl Reader {
 		let mut examples = Vec::new();
 
 		while !entries.is_empty() {
-			let note = self.text(&mut entries, Marks::All)?;
+			let comment = self.text(&mut entries, Marks::All)?;
 			entries.points_to("between a note and its commands")?;
 			let list = entries.group(Delimiter::Bracket, "the commands under the note as `[\"command\", …]`")?;
 			let mut items = Cursor::inside(&list);
@@ -572,7 +572,7 @@ impl Reader {
 				items.separator("between commands")?;
 			}
 
-			examples.push(Example { note, commands });
+			examples.push(Example { comment, commands });
 			entries.separator("between groups of examples")?;
 		}
 
@@ -713,9 +713,9 @@ impl Docs {
 				],
 			}],
 			examples: vec![
-				Example { note: all("the default font"), commands: vec![vec![none("cfonts hello")]] },
+				Example { comment: all("the default font"), commands: vec![vec![none("cfonts hello")]] },
 				Example {
-					note: all("two blocks"),
+					comment: all("two blocks"),
 					commands: vec![vec![none("cfonts a \\"), none("--next b")], vec![none("cfonts --demo")]],
 				},
 			],

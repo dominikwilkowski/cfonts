@@ -299,7 +299,7 @@ impl<'a> Help<'a> {
 			self.text.push_str(INDENT);
 			self.style(ITALIC);
 			self.text.push_str("# ");
-			self.words(&example.note);
+			self.words(&example.comment);
 			self.style(RESET);
 			self.text.push('\n');
 
