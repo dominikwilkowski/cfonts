@@ -7,7 +7,7 @@
 //! description: ["…", …],                   what the binary does, one line per entry
 //! options: { Align => { … }, … },          every option by its `Args` variant, in the order of the help
 //! environment: { "NAME" => ["…", …], … },  the variables the binary reads, a nested list sits one indent deeper
-//! examples: { "note" => ["…", …], … },     commands under a note, a nested list is one command over several lines
+//! examples: { "comment" => ["…", …], … },  commands under a comment, a nested list is one command over several lines
 //! ```
 //!
 //! An option sets
@@ -550,9 +550,9 @@ impl Reader {
 		Ok(variables)
 	}
 
-	/// Every group of examples, `{ "note" => ["command", ["a command \", "over two lines"], …], … }`
+	/// Every group of examples, `{ "comment" => ["command", ["a command \", "over two lines"], …], … }`
 	fn examples(&mut self, cursor: &mut Cursor) -> Result<Vec<Example>, CompileError> {
-		let group = cursor.group(Delimiter::Brace, "the examples as `{ \"note\" => [\"command\", …], … }`")?;
+		let group = cursor.group(Delimiter::Brace, "the examples as `{ \"comment\" => [\"command\", …], … }`")?;
 		let mut entries = Cursor::inside(&group);
 		let mut examples = Vec::new();
 

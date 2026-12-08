@@ -1,4 +1,4 @@
-error: cli_docs!: expected the examples as `{ "note" => ["command", …], … }`
+error: cli_docs!: expected the examples as `{ "comment" => ["command", …], … }`
   --> tests/compile_fail/cli_docs_setting_without_a_value.rs:3:1
    |
  3 | / cli_docs! {
