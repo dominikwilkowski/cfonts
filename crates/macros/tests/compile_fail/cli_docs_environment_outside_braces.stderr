@@ -1,0 +1,5 @@
+error: cli_docs!: expected the environment as `{ "NAME" => ["…", …], … }`
+  --> tests/compile_fail/cli_docs_environment_outside_braces.rs:15:15
+   |
+15 |     environment: [],
+   |                  ^^

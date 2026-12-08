@@ -1,0 +1,5 @@
+error: cli_docs!: unknown setting `default`, an option sets flags, title, scope, description, values and examples
+  --> tests/compile_fail/cli_docs_unknown_option_setting.rs:12:4
+   |
+12 |             default: "left",
+   |             ^^^^^^^

@@ -1,0 +1,5 @@
+error: cli_docs!: expected a list of lines such as `["…", …]`
+  --> tests/compile_fail/cli_docs_variable_deeper_lines_outside_brackets.rs:16:40
+   |
+16 |         "FORCE_COLOR" => ["Terminal hints:", ("`TERM`", "`COLORTERM`")],
+   |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^

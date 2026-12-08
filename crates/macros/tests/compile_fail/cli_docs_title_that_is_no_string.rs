@@ -8,6 +8,7 @@ cli_docs! {
 	options: {
 		Align => {
 			flags: ["align", "a"],
+			title: Align,
 			examples: ["fixture hello --align center"],
 		},
 	},

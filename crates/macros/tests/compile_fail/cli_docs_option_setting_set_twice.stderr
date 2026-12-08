@@ -1,5 +1,35 @@
-error: cli_docs!: `title` is set twice, keep one
-  --> tests/compile_fail/cli_docs_option_setting_set_twice.rs:12:4
+error: cli_docs!: `flags` is set twice, keep one
+  --> tests/compile_fail/cli_docs_option_setting_set_twice.rs:11:4
    |
-12 |             title: "Align it again",
+11 |             flags: ["a"],
    |             ^^^^^
+
+error: cli_docs!: `title` is set twice, keep one
+  --> tests/compile_fail/cli_docs_option_setting_set_twice.rs:29:4
+   |
+29 |             title: "Align it again",
+   |             ^^^^^
+
+error: cli_docs!: `scope` is set twice, keep one
+  --> tests/compile_fail/cli_docs_option_setting_set_twice.rs:47:4
+   |
+47 |             scope: ["And once more"],
+   |             ^^^^^
+
+error: cli_docs!: `description` is set twice, keep one
+  --> tests/compile_fail/cli_docs_option_setting_set_twice.rs:65:4
+   |
+65 |             description: ["And once more"],
+   |             ^^^^^^^^^^^
+
+error: cli_docs!: `values` is set twice, keep one
+  --> tests/compile_fail/cli_docs_option_setting_set_twice.rs:83:4
+   |
+83 |             values: "`center`",
+   |             ^^^^^^
+
+error: cli_docs!: `examples` is set twice, keep one
+   --> tests/compile_fail/cli_docs_option_setting_set_twice.rs:101:4
+    |
+101 |             examples: ["fixture hi --align right"],
+    |             ^^^^^^^^

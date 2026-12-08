@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between options, found `Font`
+  --> tests/compile_fail/cli_docs_options_without_a_comma.rs:14:3
+   |
+14 |         Font => {
+   |         ^^^^

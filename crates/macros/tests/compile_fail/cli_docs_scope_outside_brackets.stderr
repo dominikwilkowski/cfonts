@@ -1,0 +1,5 @@
+error: cli_docs!: expected a list of lines such as `["…", …]`
+  --> tests/compile_fail/cli_docs_scope_outside_brackets.rs:12:11
+   |
+12 |             scope: "This will apply globally",
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^

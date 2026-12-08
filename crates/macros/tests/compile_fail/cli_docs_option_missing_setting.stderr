@@ -1,0 +1,17 @@
+error: cli_docs!: set `flags` for `Align`
+ --> tests/compile_fail/cli_docs_option_missing_setting.rs:9:3
+  |
+9 |         Align => {
+  |         ^^^^^
+
+error: cli_docs!: set `title` for `Align`
+  --> tests/compile_fail/cli_docs_option_missing_setting.rs:24:3
+   |
+24 |         Align => {
+   |         ^^^^^
+
+error: cli_docs!: set `examples` for `Align`
+  --> tests/compile_fail/cli_docs_option_missing_setting.rs:39:3
+   |
+39 |         Align => {
+   |         ^^^^^

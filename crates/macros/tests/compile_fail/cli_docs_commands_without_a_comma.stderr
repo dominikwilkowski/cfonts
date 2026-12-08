@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between commands, found `"fixture hi"`
+  --> tests/compile_fail/cli_docs_commands_without_a_comma.rs:17:42
+   |
+17 |         "the default font" => ["fixture hello" "fixture hi"],
+   |                                                ^^^^^^^^^^^^

@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between flags, found `"a"`
+  --> tests/compile_fail/cli_docs_flags_without_a_comma.rs:10:20
+   |
+10 |             flags: ["align" "a"],
+   |                             ^^^

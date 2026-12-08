@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between commands, found `"fixture hi --align right"`
+  --> tests/compile_fail/cli_docs_option_examples_without_a_comma.rs:12:46
+   |
+12 |             examples: ["fixture hello --align center" "fixture hi --align right"],
+   |                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^

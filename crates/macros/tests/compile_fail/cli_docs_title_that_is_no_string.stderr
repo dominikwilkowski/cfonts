@@ -1,0 +1,5 @@
+error: cli_docs!: expected a string such as "hello", found `Align`
+  --> tests/compile_fail/cli_docs_title_that_is_no_string.rs:11:11
+   |
+11 |             title: Align,
+   |                    ^^^^^

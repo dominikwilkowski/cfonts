@@ -1,0 +1,5 @@
+error: cli_docs!: expected the commands under the note as `["command", …]`
+  --> tests/compile_fail/cli_docs_commands_outside_brackets.rs:17:25
+   |
+17 |         "the default font" => "fixture hello",
+   |                               ^^^^^^^^^^^^^^^

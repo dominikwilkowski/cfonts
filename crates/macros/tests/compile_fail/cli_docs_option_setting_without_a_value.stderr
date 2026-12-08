@@ -1,0 +1,5 @@
+error: cli_docs!: expected a string such as "hello"
+  --> tests/compile_fail/cli_docs_option_setting_without_a_value.rs:13:3
+   |
+13 |         },
+   |         ^

@@ -350,7 +350,7 @@ cli_docs! {
 
 #[cfg(test)]
 mod tests {
-	use std::{env, fs, iter};
+	use std::{env, fs, iter, panic};
 
 	use super::*;
 	use crate::{
@@ -419,6 +419,13 @@ mod tests {
 	}
 
 	impl Layout {
+		/// The column every line of a page ends at, in the order of its lines
+		fn page(page: &str) -> Vec<Option<usize>> {
+			let mut layout = Self::default();
+
+			page.lines().map(|line| layout.columns(line)).collect()
+		}
+
 		/// The column a line ends at when roff prints it as written, nothing for a request and for a line roff wraps
 		fn columns(&mut self, line: &str) -> Option<usize> {
 			let Some(request) = line.strip_prefix('.') else {
@@ -627,18 +634,128 @@ mod tests {
 
 	#[test]
 	fn no_line_roff_prints_as_written_runs_past_the_width_of_the_man_page() {
-		let mut layout = Layout::default();
-
-		for (index, line) in MAN.lines().enumerate() {
+		for (index, (line, columns)) in MAN.lines().zip(Layout::page(MAN)).enumerate() {
 			let number = index + 1;
 
-			if let Some(columns) = layout.columns(line) {
+			if let Some(columns) = columns {
 				assert!(
 					columns <= MAN_WIDTH,
 					"line {number} of the man page ends at column {columns}, the page holds {MAN_WIDTH}: {line:?}"
 				);
 			}
 		}
+	}
+
+	// Layout
+
+	#[test]
+	fn the_layout_measures_a_line_only_between_nf_and_fi() {
+		let page = ".\\\" a comment\n.TH PAGE 1\n.SH NAME\nwrapped\n.br\n.nf\nas written\n.fi\nwrapped again";
+
+		assert_eq!(Layout::page(page), [None, None, None, None, None, None, Some(MAN_MARGIN + 10), None, None]);
+	}
+
+	#[test]
+	fn the_layout_adds_the_width_of_every_open_rs_to_the_margin() {
+		let page = ".SH NAME\n.nf\na\n.RS 4\nb\n.RS 2\nc\n.PP\nd\n.RE\ne";
+		let columns: Vec<usize> = Layout::page(page).into_iter().flatten().collect();
+
+		// one column for the letter, behind the margin and every block that is open, a paragraph closes none
+		assert_eq!(
+			columns,
+			[MAN_MARGIN + 1, MAN_MARGIN + 4 + 1, MAN_MARGIN + 4 + 2 + 1, MAN_MARGIN + 4 + 2 + 1, MAN_MARGIN + 4 + 1]
+		);
+	}
+
+	#[test]
+	fn the_layout_closes_every_block_at_a_section() {
+		let page = ".SH NAME\n.nf\n.RS 4\n.RS 2\n.SH NEXT\na";
+		let columns: Vec<usize> = Layout::page(page).into_iter().flatten().collect();
+
+		assert_eq!(columns, [MAN_MARGIN + 1]);
+	}
+
+	#[test]
+	fn the_layout_sets_the_lines_behind_a_tag_the_width_of_their_tp_further_in() {
+		let page = ".SH NAME\n.nf\n.TP 4\nt\nb\nc";
+		let columns: Vec<usize> = Layout::page(page).into_iter().flatten().collect();
+
+		// the tag itself sits at the margin
+		assert_eq!(columns, [MAN_MARGIN + 1, MAN_MARGIN + 4 + 1, MAN_MARGIN + 4 + 1]);
+		// a tag roff wraps is the tag all the same, the first line as written sits behind it
+		assert_eq!(
+			Layout::page(".SH NAME\n.TP 4\nwrapped tag\n.nf\nb"),
+			[None, None, None, None, Some(MAN_MARGIN + 4 + 1)]
+		);
+	}
+
+	#[test]
+	fn the_layout_ends_a_tp_at_a_paragraph_a_block_and_the_end_of_one() {
+		let page = ".SH NAME\n.nf\n.TP 4\nt\n.PP\np\n.TP 4\nt\n.RS 4\nr\n.TP 4\nu\nv\n.RE\na";
+		let columns: Vec<usize> = Layout::page(page).into_iter().flatten().collect();
+
+		// what follows a tag sits at the margin again: `p` behind the paragraph, `r` in a block that counts
+		// from the margin, and `a` behind the block that held the last `.TP`
+		assert_eq!(
+			columns,
+			[
+				MAN_MARGIN + 1,
+				MAN_MARGIN + 1,
+				MAN_MARGIN + 1,
+				MAN_MARGIN + 4 + 1,
+				MAN_MARGIN + 4 + 1,
+				MAN_MARGIN + 4 + 4 + 1,
+				MAN_MARGIN + 1,
+			]
+		);
+	}
+
+	#[test]
+	fn the_layout_moves_a_line_to_the_column_an_in_names_until_a_bare_in() {
+		let page = ".SH NAME\n.nf\n.in 0\n  x\n.in\ny";
+		let columns: Vec<usize> = Layout::page(page).into_iter().flatten().collect();
+
+		assert_eq!(columns, [3, MAN_MARGIN + 1]);
+	}
+
+	#[test]
+	fn the_layout_counts_what_a_line_prints_and_not_its_escapes() {
+		for (line, columns) in [
+			("plain", 5),
+			("\\fBbold\\fR and \\f(BIboth\\fR", 13),
+			("\\-\\-flag \\e", 8),
+			("\\(aqit\\(aq \\(ga \\(ha \\(ti", 10),
+			("\\&.hidden", 7),
+			("  ██╗", 5),
+		] {
+			assert_eq!(Layout::width(line), columns, "{line}");
+		}
+	}
+
+	#[test]
+	fn the_layout_stops_at_what_it_was_not_taught() {
+		for (page, sentence) in [
+			(".sp\ntext", "the man page uses `.sp`"),
+			(".nf\nsized \\s+2text", "holds the escape `\\s`"),
+			(".nf\nends on \\", "ends on a backslash"),
+			(".nf\na\tb", "the man page holds '\\t'"),
+			(".in +2", "the width in \".in +2\""),
+			(".nf\n.RS\nline", "a `.RS` without a width"),
+			(".nf\n.TP\ntag\nline", "a `.TP` without a width"),
+		] {
+			// what the layout said as it stopped, nothing where the page ran through
+			let stopped = panic::catch_unwind(|| Layout::page(page)).err();
+			let said = stopped.as_ref().and_then(|stopped| {
+				stopped.downcast_ref::<String>().map(String::as_str).or(stopped.downcast_ref::<&str>().copied())
+			});
+
+			assert!(said.is_some_and(|said| said.contains(sentence)), "{page:?} stopped with {said:?}");
+		}
+	}
+
+	#[test]
+	fn the_layout_lets_a_block_and_a_tag_without_a_width_stand_over_lines_roff_wraps() {
+		assert_eq!(Layout::page(".RS\nwrapped\n.RE\n.TP\ntag\nwrapped"), [None; 6]);
 	}
 
 	#[test]

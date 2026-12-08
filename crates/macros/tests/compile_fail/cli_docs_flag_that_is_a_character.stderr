@@ -1,0 +1,5 @@
+error: cli_docs!: expected a string such as "hello", found `'a'`
+  --> tests/compile_fail/cli_docs_flag_that_is_a_character.rs:10:21
+   |
+10 |             flags: ["align", 'a'],
+   |                              ^^^

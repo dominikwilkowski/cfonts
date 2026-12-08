@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between settings, found `tagline`
+ --> tests/compile_fail/cli_docs_settings_without_a_comma.rs:5:2
+  |
+5 |     tagline: "A command line for the test",
+  |     ^^^^^^^

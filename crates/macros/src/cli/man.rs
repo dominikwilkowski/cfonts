@@ -797,6 +797,17 @@ mod tests {
 	}
 
 	#[test]
+	fn options_close_a_block_behind_its_values_where_no_example_stands() {
+		let mut docs = Docs::fixture();
+		docs.options.truncate(1);
+		docs.options[0].examples.clear();
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.options();
+
+		assert!(man.page.ends_with(".PP\nPossible arguments:\n.RS 4\n\n.RE\n.RE\n"), "{}", man.page);
+	}
+
+	#[test]
 	fn environment_lists_a_variable_from_its_name_to_its_last_line() {
 		let mut man =
 			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };

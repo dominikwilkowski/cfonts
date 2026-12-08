@@ -1,0 +1,5 @@
+error: cli_docs!: expected a string such as "hello", found `fixture`
+  --> tests/compile_fail/cli_docs_option_example_that_is_no_string.rs:12:15
+   |
+12 |             examples: [fixture],
+   |                        ^^^^^^^

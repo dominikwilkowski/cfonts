@@ -21,7 +21,7 @@
 //!                                          which is read up to the next comma and so holds none,
 //!                                          or one line of sample values,
 //!                                          an option with values takes the next word as its value
-//! examples: ["…", …],                      commands that use the option
+//! examples: ["…", …],                      commands that use the option, each on one line
 //! ```
 //!
 //! Every setting appears once and in any order
@@ -41,7 +41,7 @@
 
 use std::mem;
 
-use proc_macro::{Delimiter, Ident, Span, TokenStream, TokenTree};
+use proc_macro::{Delimiter, Ident, Spacing, Span, TokenStream, TokenTree};
 
 use crate::{cursor::Cursor, error::CompileError};
 
@@ -394,6 +394,27 @@ impl Reader {
 		Ok(texts)
 	}
 
+	/// The commands that use an option, `["command", …]`, each on one line
+	fn commands(&mut self, cursor: &mut Cursor) -> Result<Vec<Text>, CompileError> {
+		let group = cursor.group(Delimiter::Bracket, "the commands that use the option as `[\"command\", …]`")?;
+		let mut items = Cursor::inside(&group);
+		let mut commands = Vec::new();
+
+		while !items.is_empty() {
+			if let Some(lines) = items.list_ahead() {
+				return Err(CompileError::new(
+					"a command over several lines is not written under an option, it goes into the `examples` of the docs",
+					lines,
+				));
+			}
+			// a command prints as typed, a backtick in it belongs to the shell
+			commands.push(self.text(&mut items, Marks::None)?);
+			items.separator("between commands")?;
+		}
+
+		Ok(commands)
+	}
+
 	/// Every option, `{ Align => { flags: […], … }, … }`
 	fn options(&mut self, cursor: &mut Cursor) -> Result<Vec<DocOption>, CompileError> {
 		let group = cursor.group(Delimiter::Brace, "the options as `{ Align => { flags: [\"align\", \"a\"], … }, … }`")?;
@@ -402,6 +423,12 @@ impl Reader {
 
 		while !entries.is_empty() {
 			let variant = entries.ident("the `Args` variant of an option such as `Align`")?;
+			if entries.peeks_path() {
+				return Err(CompileError::new(
+					"the variant of an option is not written with its path, name it alone such as `Align`",
+					variant.span(),
+				));
+			}
 			entries.points_to("between an option and its settings")?;
 			let settings =
 				entries.group(Delimiter::Brace, "the settings of the option as `{ flags: […], title: \"…\", … }`")?;
@@ -421,7 +448,7 @@ impl Reader {
 			cursor.punct(':', "after the setting name")?;
 
 			match name.to_string().as_str() {
-				"flags" => Self::once(&mut option.flags, cursor.names("the flags as `[\"align\", \"a\"]`")?, &name)?,
+				"flags" => Self::once(&mut option.flags, cursor.flags()?, &name)?,
 				"title" => {
 					let value = self.text(cursor, Marks::All)?;
 					Self::once(&mut option.title, value, &name)?;
@@ -439,8 +466,7 @@ impl Reader {
 					Self::once(&mut option.values, value, &name)?;
 				}
 				"examples" => {
-					// a command prints as typed, a backtick in it belongs to the shell
-					let value = self.texts(cursor, Marks::None)?;
+					let value = self.commands(cursor)?;
 					Self::once(&mut option.examples, value, &name)?;
 				}
 				other => {
@@ -575,34 +601,53 @@ impl Reader {
 impl Cursor {
 	/// A plain string, or a raw one for words that hold a quote or a backslash
 	fn words(&mut self) -> Result<(String, Span), CompileError> {
-		self.literal("a string such as \"hello\"", |literal| {
+		let expected = "a string such as \"hello\"";
+
+		self.literal(expected, |literal| {
 			literal.raw_string().or_else(|_| literal.string()).map_err(|_| {
-				format!(
-					"expected a string without escapes such as \"hello\", a quote or a backslash goes into a raw string such as r#\"say \"hi\"\"#, found `{}`",
-					literal.0
-				)
+				// the advice on escapes is for a string that holds one, a number or a character is no string at all
+				if literal.0.starts_with('"') && literal.0.ends_with('"') {
+					format!(
+						"expected a string without escapes such as \"hello\", a quote or a backslash goes into a raw string \
+						 such as r#\"say \"hi\"\"#, found `{}`",
+						literal.0
+					)
+				} else {
+					format!("expected {expected}, found `{}`", literal.0)
+				}
 			})
 		})
 	}
 
-	/// A list of strings read as they are, `["align", "a"]`
-	fn names(&mut self, expected: &str) -> Result<Vec<String>, CompileError> {
-		let group = self.group(Delimiter::Bracket, expected)?;
+	/// The flags of an option, read as they are, `["align", "a"]`
+	fn flags(&mut self) -> Result<Vec<String>, CompileError> {
+		let group = self.group(Delimiter::Bracket, "the flags as `[\"align\", \"a\"]`")?;
 		let mut items = Cursor::inside(&group);
-		let mut names = Vec::new();
+		let mut flags = Vec::new();
 
 		while !items.is_empty() {
-			names.push(items.words()?.0);
-			items.separator("between names")?;
+			flags.push(items.words()?.0);
+			items.separator("between flags")?;
 		}
 
-		Ok(names)
+		Ok(flags)
 	}
 
 	/// The `=>` between a name and what it holds
 	fn points_to(&mut self, context: &str) -> Result<(), CompileError> {
 		self.punct('=', &format!("and `>` {context}"))?;
 		self.punct('>', &format!("after `=` {context}"))
+	}
+
+	/// Whether the next two tokens are a `::`, the way a path goes on
+	fn peeks_path(&self) -> bool {
+		let mut ahead = self.tokens.clone();
+
+		matches!(
+			(ahead.next(), ahead.next()),
+			(Some(TokenTree::Punct(first)), Some(TokenTree::Punct(second)))
+				if first.as_char() == ':' && first.spacing() == Spacing::Joint && second.as_char() == ':'
+		)
 	}
 
 	/// Whether the next token opens a bracketed list
