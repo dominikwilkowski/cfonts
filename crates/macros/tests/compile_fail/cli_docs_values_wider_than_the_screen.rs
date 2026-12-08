@@ -7,11 +7,11 @@ mod cli {
 	}
 }
 
-/// A type with five names that take 81 columns on the value indent, one more than the screen has
+/// A type with one name of 69 columns, which takes 81 on the value indent, one more than the screen has
 struct Sizes;
 
 impl Sizes {
-	const WIDE: [&str; 5] = ["fourteenwide01", "fourteenwide02", "fourteenwide03", "fourteenwide04", "thirteenwide5"];
+	const WIDE: [&str; 1] = ["tencolumn1tencolumn2tencolumn3tencolumn4tencolumn5tencolumn6ninemore7"];
 }
 
 cli_docs! {

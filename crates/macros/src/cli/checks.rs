@@ -14,12 +14,9 @@
 use std::collections::HashSet;
 
 use crate::cli::{
-	help::Help,
+	help::{Help, SCREEN_WIDTH},
 	source::{DocOption, Docs, Mark, Part, Text, Values},
 };
-
-/// The columns of the terminal the help is written for
-pub(crate) const SCREEN_WIDTH: usize = 80;
 
 /// The punctuation an option's words leave to commas and full stops
 const HEAVY_PUNCTUATION: [char; 3] = [';', '\u{2014}', '\u{2013}'];
@@ -465,20 +462,20 @@ mod tests {
 
 	#[test]
 	fn a_line_wider_than_the_screen_is_refused_at_the_text_that_wrote_it() {
-		let wide = "x".repeat(79);
+		let wide = "x".repeat(73);
 		let found = problem(|docs| docs.options[0].description = vec![text(&wide, 7)]);
 
 		assert_eq!(found.place, Some(7));
 		assert_eq!(
 			found.message,
-			format!("the help line {:?} is 81 columns wide, the screen holds 80", format!("  {wide}"))
+			format!("the help line {:?} is 81 columns wide, the screen holds 80", format!("        {wide}"))
 		);
 	}
 
 	#[test]
 	fn a_line_as_wide_as_the_screen_fits() {
 		let mut docs = Docs::fixture();
-		docs.options[0].description = vec![text(&"x".repeat(78), 0)];
+		docs.options[0].description = vec![text(&"x".repeat(72), 0)];
 
 		assert_eq!(Rules::run(&docs), Ok(()));
 	}

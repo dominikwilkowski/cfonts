@@ -16,8 +16,7 @@ use cli::Args;
 struct Sizes;
 
 impl Sizes {
-	const FULL: [&'static str; 5] =
-		["fourteenwide01", "fourteenwide02", "fourteenwide03", "thirteenwide4", "thirteenwide5"];
+	const FULL: [&'static str; 5] = ["fourteenwide01", "fourteenwide02", "fourteenwide03", "ninewide4", "ninewide5"];
 }
 
 cli_docs! {
@@ -38,8 +37,8 @@ cli_docs! {
 }
 
 fn main() {
-	let line = "    fourteenwide01, fourteenwide02, fourteenwide03, thirteenwide4, thirteenwide5";
+	let line = "            fourteenwide01, fourteenwide02, fourteenwide03, ninewide4, ninewide5";
 
 	assert_eq!(line.len(), 80);
-	assert!(Args::Size.help(false).contains(&format!("  Possible arguments:\n{line}\n  Examples:")));
+	assert!(Args::Size.help(false).contains(&format!("        Possible arguments:\n{line}\n\n        Examples:")));
 }

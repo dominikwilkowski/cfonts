@@ -19,7 +19,7 @@ pub(crate) mod source;
 use proc_macro::{Delimiter, Group, Punct, Spacing, TokenStream, TokenTree};
 
 use crate::cli::{
-	checks::{Problem, SCREEN_WIDTH},
+	checks::Problem,
 	help::{Help, Screen},
 	man::Man,
 	source::{DocSpans, Docs, Values},
@@ -130,8 +130,7 @@ impl<'a> Expansion<'a> {
 			// and the last place of the path, and no name written here borrows one, an editor would follow it there
 			let mut receiver = Group::new(Delimiter::Parenthesis, "PLAIN".parse().expect("a name always lexes"));
 			receiver.set_span(first);
-			let mut arguments =
-				Group::new(Delimiter::Parenthesis, format!("{list}, {SCREEN_WIDTH}").parse().expect("two numbers always lex"));
+			let mut arguments = Group::new(Delimiter::Parenthesis, list.to_string().parse().expect("a number always lexes"));
 			arguments.set_span(last);
 			checks.extend("const _: () =".parse::<TokenStream>().expect("the head of a check always lexes"));
 			checks.extend([TokenTree::Group(receiver)]);
@@ -224,10 +223,10 @@ impl<'a> Expansion<'a> {
 	fn man(&mut self) -> Result<(), Problem> {
 		let (text, slots) = Man::generate(self.docs).map_err(|message| Problem { place: None, message })?;
 		let [open, close, comma] = [Man::NAME_OPEN, Man::NAME_CLOSE, Man::NAMES_COMMA];
-		// a line of the page takes every name of its list, so `wrap` is never reached and repeats the comma
+		// roff fills the lines of the page, no line here is ever full, so `wrap` is never reached and repeats the comma
 		let page = format!(
 			"const PAGE: Screen = Screen {{ text: {text:?}, slots: &{slots:?}, lists: &VALUE_NAMES, open: {open:?}, \
-			 close: {close:?}, comma: {comma:?}, wrap: {comma:?}, per_line: usize::MAX }};"
+			 close: {close:?}, comma: {comma:?}, wrap: {comma:?}, width: usize::MAX }};"
 		);
 
 		self.line("/// The man page as the roff writer laid it out: a slot stands where a list of names goes");
@@ -329,7 +328,7 @@ mod tests {
 		let [open, close, comma] = [Man::NAME_OPEN, Man::NAME_CLOSE, Man::NAMES_COMMA];
 		let page = format!(
 			"#[cfg(test)]\nconst PAGE: Screen = Screen {{ text: {text:?}, slots: &{slots:?}, lists: &VALUE_NAMES, \
-			 open: {open:?}, close: {close:?}, comma: {comma:?}, wrap: {comma:?}, per_line: usize::MAX }};\n"
+			 open: {open:?}, close: {close:?}, comma: {comma:?}, wrap: {comma:?}, width: usize::MAX }};\n"
 		);
 		let version = format!("#[cfg(test)]\npub(crate) const VERSION_SLOT: &str = {:?};\n", Man::VERSION);
 		let date = format!("#[cfg(test)]\npub(crate) const DATE_SLOT: &str = {:?};\n", Man::DATE);
@@ -343,7 +342,8 @@ mod tests {
 
 	// fill::Screen
 
-	/// A screen with two slots: the first list holds six names, one more than a line takes, the second holds two
+	/// A screen of 18 columns with two slots: the first list holds six names, one more than its line holds,
+	/// the second holds two
 	const PLAIN: fill::Screen = fill::Screen {
 		text: "one:\n    \ntwo:\n    \nend",
 		slots: &[9, 19],
@@ -352,7 +352,7 @@ mod tests {
 		close: "",
 		comma: ", ",
 		wrap: ",\n    ",
-		per_line: 5,
+		width: 18,
 	};
 
 	/// The same screen with a code on either side of every name
@@ -360,25 +360,26 @@ mod tests {
 
 	/// The plain screen filled and checked by the compiler, in a const
 	const COMPILED: [u8; PLAIN.length()] = PLAIN.filled();
-	const _: () = PLAIN.check(0, 80);
+	const _: () = PLAIN.check(0);
 
 	/// What a line of names wider than the screen stops the build with
 	const WIDE: &str = "a line of the names of this list is wider than the screen of the help";
 
-	/// A screen whose one list holds `names`, on a line that reads `values: [` in front of them and `]` behind
+	/// A screen of 80 columns whose one list holds `names`, on a line that reads `values: [` in front of them
+	/// and `]` behind
 	fn listing(names: &'static [&'static str]) -> fill::Screen {
-		fill::Screen { text: "values: []\nend", slots: &[9], lists: Box::leak(Box::new([names])), ..PLAIN }
+		fill::Screen { text: "values: []\nend", slots: &[9], lists: Box::leak(Box::new([names])), width: 80, ..PLAIN }
 	}
 
-	/// What stops the build when the list at `list` is checked against a screen of `width` columns
-	fn refused(screen: &fill::Screen, list: usize, width: usize) -> &'static str {
-		let stopped = panic::catch_unwind(|| screen.check(list, width)).expect_err("the list breaks a rule");
+	/// What stops the build when the list at `list` is checked
+	fn refused(screen: &fill::Screen, list: usize) -> &'static str {
+		let stopped = panic::catch_unwind(|| screen.check(list)).expect_err("the list breaks a rule");
 
 		stopped.downcast_ref::<&str>().copied().expect("a rule stops the build with a sentence")
 	}
 
 	#[test]
-	fn a_screen_is_filled_with_every_list_in_its_slot_five_names_to_a_line() {
+	fn a_screen_is_filled_with_every_list_in_its_slot_and_breaks_a_line_where_it_is_full() {
 		let filled: [u8; 54] = PLAIN.filled();
 
 		assert_eq!(PLAIN.length(), 54);
@@ -405,12 +406,46 @@ mod tests {
 	}
 
 	#[test]
-	fn a_line_takes_as_many_names_as_the_screen_says() {
-		let screen = fill::Screen { per_line: 2, ..PLAIN };
-		let filled: [u8; 58] = screen.filled();
+	fn a_line_takes_names_for_as_long_as_it_holds_them() {
+		// nine columns hold `    a, b,` and no name more
+		let screen = fill::Screen { width: 9, ..PLAIN };
+		let filled: [u8; 62] = screen.filled();
 
-		assert_eq!(screen.length(), 58);
-		assert_eq!(str::from_utf8(&filled), Ok("one:\n    a, b,\n    c, d,\n    e, f\ntwo:\n    left, right\nend"));
+		assert_eq!(screen.length(), 62);
+		assert_eq!(str::from_utf8(&filled), Ok("one:\n    a, b,\n    c, d,\n    e, f\ntwo:\n    left,\n    right\nend"));
+	}
+
+	#[test]
+	fn a_line_holds_a_name_together_with_the_comma_that_follows_it() {
+		// eight columns hold `    a, b` but not the comma behind it, so every name stands alone,
+		// all but the last, which no comma follows
+		let lists: &'static [&'static [&'static str]] = &[&["a", "b", "c", "d", "e", "f"], &["ab", "cd"]];
+		let screen = fill::Screen { lists, width: 8, ..PLAIN };
+		let filled: [u8; 65] = screen.filled();
+
+		assert_eq!(
+			str::from_utf8(&filled),
+			Ok("one:\n    a,\n    b,\n    c,\n    d,\n    e, f\ntwo:\n    ab,\n    cd\nend")
+		);
+	}
+
+	#[test]
+	fn the_last_name_of_a_list_leaves_room_for_the_text_behind_its_slot() {
+		// `values: [left, center]` is 22 columns with its bracket, a screen of 21 holds the names but not the bracket
+		let fits: [u8; 26] = fill::Screen { width: 22, ..listing(&["left", "center"]) }.filled();
+		let wraps: [u8; 30] = fill::Screen { width: 21, ..listing(&["left", "center"]) }.filled();
+
+		assert_eq!(str::from_utf8(&fits), Ok("values: [left, center]\nend"));
+		assert_eq!(str::from_utf8(&wraps), Ok("values: [left,\n    center]\nend"));
+	}
+
+	#[test]
+	fn a_screen_whose_lines_never_fill_writes_a_list_on_one_line() {
+		// the man page is such a screen, roff fills its lines
+		let screen = fill::Screen { width: usize::MAX, ..PLAIN };
+		let filled: [u8; 50] = screen.filled();
+
+		assert_eq!(str::from_utf8(&filled), Ok("one:\n    a, b, c, d, e, f\ntwo:\n    left, right\nend"));
 	}
 
 	#[test]
@@ -485,27 +520,23 @@ mod tests {
 
 	#[test]
 	fn a_list_of_words_that_fit_the_screen_passes() {
-		PLAIN.check(0, 80);
-		PLAIN.check(1, 80);
-
-		// the first line of the first list is `    a, b, c, d, e,`, the line of the second is `    left, right`
-		PLAIN.check(0, 18);
-		PLAIN.check(1, 15);
+		// the first line of the first list is `    a, b, c, d, e,`, which takes all 18 columns of the screen
+		PLAIN.check(0);
+		PLAIN.check(1);
+		// the line of the second list is `    left, right`, 15 columns
+		fill::Screen { width: 15, ..PLAIN }.check(1);
 		// a name of letters and digits is a word, whatever it starts with
-		listing(&["3d", "Font3D", "x"]).check(0, 80);
+		listing(&["3d", "Font3D", "x"]).check(0);
 	}
 
 	#[test]
 	fn a_list_without_a_name_is_refused() {
-		assert_eq!(
-			refused(&listing(&[]), 0, 80),
-			"this list holds no name, drop `values` or name a const that holds names"
-		);
+		assert_eq!(refused(&listing(&[]), 0), "this list holds no name, drop `values` or name a const that holds names");
 	}
 
 	#[test]
 	fn an_empty_name_is_refused() {
-		assert_eq!(refused(&listing(&["left", ""]), 0, 80), "a name of this list is empty");
+		assert_eq!(refused(&listing(&["left", ""]), 0), "a name of this list is empty");
 	}
 
 	#[test]
@@ -514,7 +545,7 @@ mod tests {
 			let names: &'static [&'static str] = Box::leak(Box::new(["left", name]));
 
 			assert_eq!(
-				refused(&listing(names), 0, 80),
+				refused(&listing(names), 0),
 				"a name of this list holds more than ASCII letters and digits",
 				"{name:?}"
 			);
@@ -522,42 +553,41 @@ mod tests {
 	}
 
 	#[test]
-	fn a_line_of_names_wider_than_the_screen_is_refused() {
-		// a full line is measured where it wraps, with the comma it ends on, the last line where the list ends
-		assert_eq!(refused(&PLAIN, 0, 17), WIDE);
-		assert_eq!(refused(&PLAIN, 1, 14), WIDE);
+	fn a_name_no_line_holds_is_refused() {
+		// behind a wrap a line starts at the lead of the wrap: `    a,` then `    bcdefgh`, 11 columns
+		let lists: &'static [&'static [&'static str]] = &[&["a", "bcdefgh"], &["left", "right"]];
 
-		// a line behind a wrap starts at the lead of the wrap: `    a,` then `    bcdefgh`, 11 columns
-		let screen = fill::Screen { lists: &[&["a", "bcdefgh"], &["left", "right"]], per_line: 1, ..PLAIN };
+		fill::Screen { lists, width: 11, ..PLAIN }.check(0);
+		assert_eq!(refused(&fill::Screen { lists, width: 10, ..PLAIN }, 0), WIDE);
 
-		screen.check(0, 11);
-		assert_eq!(refused(&screen, 0, 10), WIDE);
+		// the first name stands behind the text in front of its slot, with the comma that follows it:
+		// `values: [left,` is 14 columns
+		fill::Screen { width: 14, ..listing(&["left", "center"]) }.check(0);
+		assert_eq!(refused(&fill::Screen { width: 13, ..listing(&["left", "center"]) }, 0), WIDE);
+
+		// the last name stands in front of the text behind its slot: `    bcdefgh]` is 12 columns
+		fill::Screen { width: 12, ..listing(&["a", "bcdefgh"]) }.check(0);
+		assert_eq!(refused(&fill::Screen { width: 11, ..listing(&["a", "bcdefgh"]) }, 0), WIDE);
 	}
 
 	#[test]
-	fn a_line_is_measured_with_the_text_around_its_slot_in_characters() {
-		// `values: [left, center]` is 22 columns, the brackets and the label count
-		let screen = listing(&["left", "center"]);
-
-		screen.check(0, 22);
-		assert_eq!(refused(&screen, 0, 21), WIDE);
-
+	fn a_line_is_measured_in_characters_on_the_line_of_its_own_slot() {
 		// a character of several bytes is one column: `é — [abc] ü` is 11 columns in 15 bytes
-		let screen = fill::Screen { text: "\u{e9} \u{2014} [] \u{fc}\nend", slots: &[8], ..listing(&["abc"]) };
+		let screen = fill::Screen { text: "\u{e9} \u{2014} [] \u{fc}\nend", slots: &[8], width: 11, ..listing(&["abc"]) };
 
-		screen.check(0, 11);
-		assert_eq!(refused(&screen, 0, 10), WIDE);
+		screen.check(0);
+		assert_eq!(refused(&fill::Screen { width: 10, ..screen }, 0), WIDE);
 
 		// each list is measured on the line of its own slot: `ab: x` is 5 columns, `c: y` is 4
-		let screen = fill::Screen { text: "ab: \nc: \nend", slots: &[4, 8], lists: &[&["x"], &["y"]], ..PLAIN };
+		let screen = fill::Screen { text: "ab: \nc: \nend", slots: &[4, 8], lists: &[&["x"], &["y"]], width: 4, ..PLAIN };
 
-		screen.check(1, 4);
-		assert_eq!(refused(&screen, 0, 4), WIDE);
+		screen.check(1);
+		assert_eq!(refused(&screen, 0), WIDE);
 
 		// a slot with no text around it is the line of its names
-		let screen = fill::Screen { text: "", slots: &[0], ..listing(&["left"]) };
+		let screen = fill::Screen { text: "", slots: &[0], width: 4, ..listing(&["left"]) };
 
-		screen.check(0, 4);
-		assert_eq!(refused(&screen, 0, 3), WIDE);
+		screen.check(0);
+		assert_eq!(refused(&fill::Screen { width: 3, ..screen }, 0), WIDE);
 	}
 }

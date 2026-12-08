@@ -1,6 +1,7 @@
 //! The help screen: the docs laid out for a terminal, styled or plain
 //!
-//! Section titles sit on the margin, their lines on the help indent, values and continued commands one indent deeper
+//! Section titles sit on the margin and their lines one indent in, the way the man page lays them out
+//! What an option or a variable holds sits one indent deeper, values and the commands of an option one more
 //! Every option is one block, and the screen remembers where each block sits so an error message can quote it
 //!
 //! The names of a list of values are not written here, the macro cannot read the const that holds them
@@ -10,15 +11,19 @@ use std::ops::Range;
 
 use crate::cli::source::{DocOption, Docs, Mark, Part, Text, Values};
 
+/// The columns of the terminal the help is written for
+pub(crate) const SCREEN_WIDTH: usize = 80;
+
 /// One level of indentation
-const INDENT: &str = "  ";
+const INDENT: &str = "    ";
 
-/// The line break and indent a continued line starts with, and the deeper one a value starts with
-const LINE_LEAD: &str = "\n  ";
-const VALUE_LEAD: &str = "\n    ";
+/// The line break and indent a line of an option or a variable starts with, and the deeper one a value starts with
+const LINE_LEAD: &str = "\n        ";
+const VALUE_LEAD: &str = "\n            ";
 
-/// What a command starts with
+/// What a command starts with, and what a continued line of it starts with to stand under its first word
 const PROMPT: &str = "$";
+const PROMPT_CONTINUATION: &str = "  ";
 
 /// The section titles, in the order the screen prints them
 const NAME: &str = "NAME";
@@ -32,8 +37,7 @@ const EXAMPLES: &str = "EXAMPLES";
 const VALUES_LABEL: &str = "Possible arguments:";
 const EXAMPLES_LABEL: &str = "Examples:";
 
-/// How many names one line of a value list holds, and what parts two names on a line
-const NAMES_PER_LINE: usize = 5;
+/// What parts two names on a line of a value list
 const NAMES_COMMA: &str = ", ";
 
 /// Bold and underline, each with the code that ends it alone, and italic, which the reset below ends
@@ -83,7 +87,7 @@ impl Screen {
 
 		format!(
 			"Screen {{ text: {:?}, slots: &{:?}, lists: {lists}, open: {open:?}, close: {close:?}, \
-			 comma: {NAMES_COMMA:?}, wrap: {wrap:?}, per_line: {NAMES_PER_LINE} }}",
+			 comma: {NAMES_COMMA:?}, wrap: {wrap:?}, width: {SCREEN_WIDTH} }}",
 			self.text, self.slots
 		)
 	}
@@ -169,7 +173,7 @@ impl<'a> Help<'a> {
 		self.style(INPUT_END);
 	}
 
-	/// The prompt on the help indent, its sign in bold, and the space in front of the command
+	/// The prompt one indent in from where its line stands, its sign in bold, and the space in front of the command
 	fn prompt(&mut self) {
 		self.text.push_str(INDENT);
 		self.style(BOLD);
@@ -217,14 +221,9 @@ impl<'a> Help<'a> {
 		self.text.push('\n');
 	}
 
-	/// One option's block: its title, its flags, then scope, description, values and examples, each where it has any
+	/// One option's block: its flags, its title, then scope, description, values and examples, each where it has any
 	fn option(&mut self, option: &DocOption) {
 		self.text.push_str(INDENT);
-		self.style(BOLD);
-		self.words(&option.title);
-		self.style(RESET);
-
-		self.text.push_str(LINE_LEAD);
 		self.origin(option.place);
 		self.input("--", &option.long);
 		for short in &option.shorts {
@@ -232,23 +231,32 @@ impl<'a> Help<'a> {
 			self.input("-", short);
 		}
 
+		self.text.push_str(LINE_LEAD);
+		self.style(BOLD);
+		self.words(&option.title);
+		self.style(RESET);
+
 		if !option.scope.is_empty() {
 			self.text.push_str(LINE_LEAD);
 			self.style(ITALIC);
 			self.lines(&option.scope, LINE_LEAD);
 			self.style(RESET);
 		}
+
 		if !option.description.is_empty() {
 			self.text.push_str(LINE_LEAD);
 			self.lines(&option.description, LINE_LEAD);
 		}
+
 		if option.values.takes_value() {
+			self.text.push('\n');
 			self.text.push_str(LINE_LEAD);
 			self.text.push_str(VALUES_LABEL);
 			self.text.push_str(VALUE_LEAD);
 			self.values(&option.values);
 		}
 
+		self.text.push('\n');
 		self.text.push_str(LINE_LEAD);
 		self.text.push_str(EXAMPLES_LABEL);
 		for example in &option.examples {
@@ -267,7 +275,7 @@ impl<'a> Help<'a> {
 		}
 	}
 
-	/// Every variable in bold on the help indent, its lines on the value indent and a deeper line one indent further
+	/// Every variable in bold on the help indent, its lines one indent deeper and a deeper line one further
 	fn environment(&mut self) {
 		let docs = self.docs;
 
@@ -279,7 +287,7 @@ impl<'a> Help<'a> {
 			self.words(&variable.name);
 			self.style(BOLD_END);
 			for line in &variable.lines {
-				self.text.push_str(VALUE_LEAD);
+				self.text.push_str(LINE_LEAD);
 				if line.deeper {
 					self.text.push_str(INDENT);
 				}
@@ -289,9 +297,10 @@ impl<'a> Help<'a> {
 		}
 	}
 
-	/// Every group behind its note in italics, a command behind the prompt and its continued lines on the value indent
+	/// Every group behind its comment in italics, a command behind the prompt, continued lines under its first word
 	fn examples(&mut self) {
 		let docs = self.docs;
+		let continued = format!("\n{INDENT}{PROMPT_CONTINUATION}");
 
 		self.title(EXAMPLES);
 		for example in &docs.examples {
@@ -305,7 +314,7 @@ impl<'a> Help<'a> {
 
 			for command in &example.commands {
 				self.prompt();
-				self.lines(command, VALUE_LEAD);
+				self.lines(command, &continued);
 				self.text.push('\n');
 			}
 		}
@@ -330,17 +339,51 @@ mod tests {
 
 		assert_eq!(
 			screen.text,
-			"NAME\n\x20 cfonts — Sexy fonts for the console\n\n\
-			 SYNOPSIS\n\x20 cfonts <text> [options]\n\x20 cfonts --help\n\n\
-			 DESCRIPTION\n\x20 Render text\n\x20 Use --next for another block\n\n\
-			 OPTIONS\n\
-			 \x20 Align the output\n\x20 --align, -a\n\x20 This will apply globally\n\x20 0 is no alignment\n\
-			 \x20 Possible arguments:\n\x20   \n\
-			 \x20 Examples:\n\x20   $ cfonts hello --align center\n\x20   $ cfonts hi --align right\n\n\
-			 \x20 Print the version and exit\n\x20 --version, -v, -V\n\x20 Examples:\n\x20   $ cfonts --version\n\n\
-			 ENVIRONMENT\n\x20 FORCE_COLOR\n\x20   Override NO_COLOR\n\x20     TERM, CI\n\n\
-			 EXAMPLES\n\x20 # the default font\n\x20 $ cfonts hello\n\
-			 \n\x20 # two blocks\n\x20 $ cfonts a \\\n\x20   --next b\n\x20 $ cfonts --demo\n"
+			concat!(
+				"NAME\n",
+				"    cfonts — Sexy fonts for the console\n",
+				"\n",
+				"SYNOPSIS\n",
+				"    cfonts <text> [options]\n",
+				"    cfonts --help\n",
+				"\n",
+				"DESCRIPTION\n",
+				"    Render text\n",
+				"    Use --next for another block\n",
+				"\n",
+				"OPTIONS\n",
+				"    --align, -a\n",
+				"        Align the output\n",
+				"        This will apply globally\n",
+				"        0 is no alignment\n",
+				"\n",
+				"        Possible arguments:\n",
+				"            \n",
+				"\n",
+				"        Examples:\n",
+				"            $ cfonts hello --align center\n",
+				"            $ cfonts hi --align right\n",
+				"\n",
+				"    --version, -v, -V\n",
+				"        Print the version and exit\n",
+				"\n",
+				"        Examples:\n",
+				"            $ cfonts --version\n",
+				"\n",
+				"ENVIRONMENT\n",
+				"    FORCE_COLOR\n",
+				"        Override NO_COLOR\n",
+				"            TERM, CI\n",
+				"\n",
+				"EXAMPLES\n",
+				"    # the default font\n",
+				"    $ cfonts hello\n",
+				"\n",
+				"    # two blocks\n",
+				"    $ cfonts a \\\n",
+				"      --next b\n",
+				"    $ cfonts --demo\n",
+			)
 		);
 	}
 
@@ -354,15 +397,17 @@ mod tests {
 		assert_eq!(
 			block,
 			format!(
-				"  {BOLD}Align the output{RESET}\
-				 \n  {INPUT}--align{INPUT_END}, {INPUT}-a{INPUT_END}\
-				 \n  {ITALIC}This will apply globally{RESET}\
-				 \n  {INPUT}0{INPUT_END} is no alignment\
-				 \n  Possible arguments:\
-				 \n    \
-				 \n  Examples:\
-				 \n    {BOLD}${RESET} cfonts hello --align center\
-				 \n    {BOLD}${RESET} cfonts hi --align right"
+				"    {INPUT}--align{INPUT_END}, {INPUT}-a{INPUT_END}\
+				 \n        {BOLD}Align the output{RESET}\
+				 \n        {ITALIC}This will apply globally{RESET}\
+				 \n        {INPUT}0{INPUT_END} is no alignment\
+				 \n\
+				 \n        Possible arguments:\
+				 \n            \
+				 \n\
+				 \n        Examples:\
+				 \n            {BOLD}${RESET} cfonts hello --align center\
+				 \n            {BOLD}${RESET} cfonts hi --align right"
 			)
 		);
 	}
@@ -371,15 +416,15 @@ mod tests {
 	fn the_styled_sections_end_every_style_with_its_own_code() {
 		let screen = Help::screen(&Docs::fixture(), true);
 
-		assert!(screen.text.starts_with(&format!("{BOLD}NAME{BOLD_END}\n  {BOLD}cfonts{BOLD_END} — Sexy fonts")));
+		assert!(screen.text.starts_with(&format!("{BOLD}NAME{BOLD_END}\n    {BOLD}cfonts{BOLD_END} — Sexy fonts")));
 		assert!(screen.text.contains(&format!(
-			"  {BOLD}cfonts{BOLD_END} <{UNDERLINE}text{UNDERLINE_END}> [{UNDERLINE}options{UNDERLINE_END}]\n"
+			"\n    {BOLD}cfonts{BOLD_END} <{UNDERLINE}text{UNDERLINE_END}> [{UNDERLINE}options{UNDERLINE_END}]\n"
 		)));
-		assert!(screen.text.contains(&format!("  Use {INPUT}--next{INPUT_END} for another block\n")));
+		assert!(screen.text.contains(&format!("\n    Use {INPUT}--next{INPUT_END} for another block\n")));
 		assert!(screen.text.contains(&format!(
-			"{BOLD}ENVIRONMENT{BOLD_END}\n  {BOLD}FORCE_COLOR{BOLD_END}\n    Override {INPUT}NO_COLOR{INPUT_END}"
+			"{BOLD}ENVIRONMENT{BOLD_END}\n    {BOLD}FORCE_COLOR{BOLD_END}\n        Override {INPUT}NO_COLOR{INPUT_END}"
 		)));
-		assert!(screen.text.contains(&format!("{BOLD}EXAMPLES{BOLD_END}\n  {ITALIC}# the default font{RESET}\n")));
+		assert!(screen.text.contains(&format!("{BOLD}EXAMPLES{BOLD_END}\n    {ITALIC}# the default font{RESET}\n")));
 	}
 
 	#[test]
@@ -397,10 +442,10 @@ mod tests {
 			let screen = Help::screen(&Docs::fixture(), styled);
 
 			assert_eq!(screen.blocks.len(), 2);
-			for (block, title) in screen.blocks.iter().zip(["Align the output", "Print the version and exit"]) {
+			for (block, flags) in screen.blocks.iter().zip(["--align, -a", "--version, -v, -V"]) {
 				let text = stripped(&screen.text[block.clone()]);
 
-				assert!(text.starts_with(&format!("  {title}\n")), "{text:?}");
+				assert!(text.starts_with(&format!("    {flags}\n")), "{text:?}");
 				assert!(!text.ends_with('\n'), "{text:?}");
 				assert_eq!(&screen.text[block.end..block.end + 2], "\n\n");
 			}
@@ -441,8 +486,8 @@ mod tests {
 			assert_eq!(screen.slots.len(), 2);
 			for (slot, block) in screen.slots.iter().zip(&screen.blocks) {
 				assert!(block.contains(slot), "{slot} in {block:?}");
-				assert!(screen.text[..*slot].ends_with("Possible arguments:\n    "));
-				assert!(screen.text[*slot..].starts_with("\n  Examples:"));
+				assert!(screen.text[..*slot].ends_with("Possible arguments:\n            "));
+				assert!(screen.text[*slot..].starts_with("\n\n        Examples:"));
 			}
 		}
 	}
@@ -465,7 +510,7 @@ mod tests {
 			plain.source("&LISTS"),
 			format!(
 				"Screen {{ text: {:?}, slots: &{:?}, lists: &LISTS, open: \"\", close: \"\", \
-				 comma: \", \", wrap: \",\\n    \", per_line: 5 }}",
+				 comma: \", \", wrap: \",\\n            \", width: 80 }}",
 				plain.text, plain.slots
 			)
 		);
@@ -474,7 +519,7 @@ mod tests {
 			styled.source("&LISTS"),
 			format!(
 				"Screen {{ text: {:?}, slots: &{:?}, lists: &LISTS, open: {INPUT:?}, close: {INPUT_END:?}, \
-				 comma: \", \", wrap: \",\\n    \", per_line: 5 }}",
+				 comma: \", \", wrap: \",\\n            \", width: 80 }}",
 				styled.text, styled.slots
 			)
 		);
@@ -489,7 +534,7 @@ mod tests {
 		let plain = Help::screen(&docs, false);
 		let styled = Help::screen(&docs, true);
 
-		assert!(plain.text.contains("  Possible arguments:\n    0, 10, 20...\n"));
+		assert!(plain.text.contains("\n        Possible arguments:\n            0, 10, 20...\n"));
 		assert!(styled.text.contains(&format!("{INPUT}0{INPUT_END}, {INPUT}10{INPUT_END}, {INPUT}20{INPUT_END}...")));
 	}
 
@@ -498,6 +543,15 @@ mod tests {
 		let screen = Help::screen(&Docs::fixture(), false);
 		let block = &screen.text[screen.blocks[1].clone()];
 
-		assert_eq!(block, "  Print the version and exit\n  --version, -v, -V\n  Examples:\n    $ cfonts --version");
+		assert_eq!(
+			block,
+			concat!(
+				"    --version, -v, -V\n",
+				"        Print the version and exit\n",
+				"\n",
+				"        Examples:\n",
+				"            $ cfonts --version",
+			)
+		);
 	}
 }

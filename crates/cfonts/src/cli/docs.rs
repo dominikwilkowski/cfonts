@@ -41,7 +41,7 @@
 //! pub(crate) const DATE_SLOT: &str = "…";                      // ^ same for the day the page was written
 //!
 //! const VALUE_NAMES: [&[&str]; 5] = [&Align::NAMES, …];        // the names of every list, by the paths below
-//! const _: () = (PLAIN).check(0, 80);                          // one per list, the rules on its names
+//! const _: () = (PLAIN).check(0);                              // one per list, the rules on its names
 //! ```
 
 use crate::{Align, Background, Color, Font, Text, Valign};
@@ -91,7 +91,7 @@ cli_docs! {
 			],
 			values: Valign::NAMES,
 			examples: [
-				r#"cfonts Big --font block --next " small" --font tiny --valign bottom"#,
+				r#"cfonts Big --next " small" --font tiny --valign bottom"#,
 				r#"cfonts --valign middle Big --next " small" --font console"#,
 			],
 		},
@@ -142,8 +142,8 @@ cli_docs! {
 			scope: ["This will apply globally"],
 			description: ["Without it a gradient ramps once across every line of the output"],
 			examples: [
-				r#"cfonts "line one|line two" --colors red-blue --independent-gradient"#,
-				r#"cfonts "one|two" --colors red:yellow:green --independent-gradient"#,
+				r#"cfonts "line one|two" --colors red-blue --independent-gradient"#,
+				r#"cfonts "one|2" --colors red:yellow:green --independent-gradient"#,
 			],
 		},
 
@@ -158,7 +158,7 @@ cli_docs! {
 			values: "`<text>`",
 			examples: [
 				"cfonts Hello --next world",
-				r#"cfonts Logo --font chrome --next " v4" --font console --valign bottom"#,
+				r#"cfonts Logo -f chrome --next " v4" --font console --valign bottom"#,
 			],
 		},
 		NextStdin => {
@@ -544,9 +544,10 @@ mod tests {
 	}
 
 	#[test]
-	fn the_help_prompts_the_way_the_errors_and_the_demo_do() {
-		assert!(HELP_PLAIN.contains(&format!("\n{PROMPT_PLAIN} cfonts hello\n")));
-		assert!(HELP_STYLED.contains(&format!("\n{PROMPT_COLORED} cfonts hello\n")));
+	fn the_help_prompts_with_the_sign_of_the_errors_and_the_demo() {
+		// the sign and its bold are the same, the indent in front of it is each one's own
+		assert!(HELP_PLAIN.contains(&format!("\n    {} cfonts hello\n", PROMPT_PLAIN.trim_start())));
+		assert!(HELP_STYLED.contains(&format!("\n    {} cfonts hello\n", PROMPT_COLORED.trim_start())));
 	}
 
 	// Args::parse, Display for Args
@@ -600,7 +601,7 @@ mod tests {
 				let start = screen.find(block).expect("a block is a part of its screen");
 
 				assert!(start >= end_of_last, "{argument:?} is out of order");
-				assert!(strip_styling(block).contains(&format!("\n  --{argument}")), "{argument:?} names its long flag");
+				assert!(strip_styling(block).starts_with(&format!("    --{argument}")), "{argument:?} names its long flag");
 				assert_eq!(&screen[start + block.len()..start + block.len() + 2], "\n\n");
 				end_of_last = start + block.len();
 			}

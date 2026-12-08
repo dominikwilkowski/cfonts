@@ -29,20 +29,94 @@ pub(super) struct Screen {
 	pub(super) comma: &'static str,
 	pub(super) wrap: &'static str,
 
-	/// How many names a line takes
-	pub(super) per_line: usize,
+	/// How many columns a line takes, a line of names breaks so that it stays within them
+	pub(super) width: usize,
+}
+
+/// The names of one list in the order they are written, and how far the line they stand on has come
+struct Names<'a> {
+	screen: &'a Screen,
+	names: &'static [&'static str],
+
+	/// The name `next` writes
+	index: usize,
+
+	/// The columns of the line so far, from the text in front of the slot on
+	columns: usize,
+
+	/// The columns `wrap` leaves on the line it ends, and on the line it starts
+	full: usize,
+	lead: usize,
+
+	/// The columns of the text behind the slot, which stands behind the last name
+	behind: usize,
+}
+
+impl Names<'_> {
+	/// What the next name is written as: what parts it from the name in front of it, then the name between its two codes
+	///
+	/// A name stands on the line of the name in front of it while that line holds the two and what stands behind
+	/// the name: the comma a full line ends on where more names follow, the text behind the slot where none does
+	const fn next(&mut self) -> Option<[&'static str; 4]> {
+		if self.index == self.names.len() {
+			return None;
+		}
+
+		let (screen, name) = (self.screen, self.names[self.index]);
+		let behind = if self.index + 1 < self.names.len() { self.full } else { self.behind };
+		let comma = Screen::columns(screen.comma);
+		let gap = if self.index == 0 {
+			""
+		} else if self.columns + comma + name.len() + behind <= screen.width {
+			self.columns += comma;
+			screen.comma
+		} else {
+			self.columns = self.lead;
+			screen.wrap
+		};
+
+		self.columns += name.len();
+		self.index += 1;
+
+		Some([gap, screen.open, name, screen.close])
+	}
 }
 
 impl Screen {
-	/// What one name is written as: what parts it from the name in front of it, then the name between its two codes
-	const fn pieces(&self, names: &[&'static str], index: usize) -> [&'static str; 4] {
-		let gap = match index {
-			0 => "",
-			_ if index.is_multiple_of(self.per_line) => self.wrap,
-			_ => self.comma,
-		};
+	/// The names of the list at `list` from the first one on, which carries on the line its slot stands in
+	///
+	/// That line is measured the way it is written, from the text in front of the slot on to the text behind it,
+	/// which holds for a plain screen, where no code stands in a line, and for a line with one slot
+	const fn names(&self, list: usize) -> Names<'_> {
+		let (text, wrap, slot) = (self.text.as_bytes(), self.wrap.as_bytes(), self.slots[list]);
+		let (mut columns, mut behind, mut full, mut lead) = (0, 0, 0, 0);
+		let mut byte = slot;
 
-		[gap, self.open, names[index], self.close]
+		while byte > 0 && text[byte - 1] != b'\n' {
+			byte -= 1;
+			columns += Self::column(text[byte]);
+		}
+
+		let mut byte = slot;
+
+		while byte < text.len() && text[byte] != b'\n' {
+			behind += Self::column(text[byte]);
+			byte += 1;
+		}
+
+		// what `wrap` holds in front of its line break ends the full line, what it holds behind starts the next
+		let mut byte = 0;
+
+		while byte < wrap.len() {
+			if wrap[byte] == b'\n' {
+				(full, lead) = (lead, 0);
+			} else {
+				lead += Self::column(wrap[byte]);
+			}
+			byte += 1;
+		}
+
+		Names { screen: self, names: self.lists[list], index: 0, columns, full, lead, behind }
 	}
 
 	/// The bytes of the lists that go in before `offset`
@@ -51,13 +125,10 @@ impl Screen {
 		let mut list = 0;
 
 		while list < self.slots.len() && self.slots[list] < offset {
-			let names = self.lists[list];
-			let mut index = 0;
+			let mut names = self.names(list);
 
-			while index < names.len() {
-				let [gap, open, name, close] = self.pieces(names, index);
+			while let Some([gap, open, name, close]) = names.next() {
 				bytes += gap.len() + open.len() + name.len() + close.len();
-				index += 1;
 			}
 			list += 1;
 		}
@@ -105,18 +176,15 @@ impl Screen {
 			at = Self::push(&mut screen, at, front);
 			(text, read) = (behind, self.slots[list]);
 
-			let names = self.lists[list];
-			let mut index = 0;
+			let mut names = self.names(list);
 
-			while index < names.len() {
-				let pieces = self.pieces(names, index);
+			while let Some(pieces) = names.next() {
 				let mut piece = 0;
 
 				while piece < pieces.len() {
 					at = Self::push(&mut screen, at, pieces[piece].as_bytes());
 					piece += 1;
 				}
-				index += 1;
 			}
 			list += 1;
 		}
@@ -135,35 +203,25 @@ impl Screen {
 	}
 
 	/// Stops the build when the help cannot write the list at `list`: the list holds no name, a name is empty
-	/// or holds more than ASCII letters and digits, or a line of the names takes more than `width` columns
+	/// or holds more than ASCII letters and digits, or a line of the names takes more columns than the screen has,
+	/// which a name does that no line holds
 	///
-	/// A line is measured the way it is written, from the text in front of the slot on to the text behind it,
-	/// which holds for a plain screen, where no code stands in a line, and for a line with one slot
 	/// A name counts a column for every byte, which is why it holds ASCII alone
 	/// The man page leans on that rule as well: it takes a name as it is written, with nothing escaped
-	pub(super) const fn check(&self, list: usize, width: usize) {
-		let (names, text, slot) = (self.lists[list], self.text.as_bytes(), self.slots[list]);
-		assert!(!names.is_empty(), "this list holds no name, drop `values` or name a const that holds names");
+	pub(super) const fn check(&self, list: usize) {
+		assert!(!self.lists[list].is_empty(), "this list holds no name, drop `values` or name a const that holds names");
 
-		// the first name carries on the line its slot stands in
-		let mut columns = 0;
-		let mut byte = slot;
+		let mut names = self.names(list);
+		// the first name carries on the line its slot stands in, the text behind the slot on the line of the last
+		let (mut columns, behind) = (names.columns, names.behind);
 
-		while byte > 0 && text[byte - 1] != b'\n' {
-			byte -= 1;
-			columns += Self::column(text[byte]);
-		}
-
-		let mut index = 0;
-
-		while index < names.len() {
-			let [gap, _, name, _] = self.pieces(names, index);
+		while let Some([gap, _, name, _]) = names.next() {
 			let (gap, name) = (gap.as_bytes(), name.as_bytes());
 			let mut byte = 0;
 
 			while byte < gap.len() {
 				if gap[byte] == b'\n' {
-					Self::fits(columns, width);
+					self.fits(columns);
 					columns = 0;
 				} else {
 					columns += Self::column(gap[byte]);
@@ -180,26 +238,29 @@ impl Screen {
 			}
 
 			columns += name.len();
-			index += 1;
 		}
-
-		// and the text behind the slot carries on the line of the last name
-		let mut byte = slot;
-
-		while byte < text.len() && text[byte] != b'\n' {
-			columns += Self::column(text[byte]);
-			byte += 1;
-		}
-		Self::fits(columns, width);
+		self.fits(columns + behind);
 	}
 
 	/// Stops the build at a line of names that takes more columns than the screen has
-	const fn fits(columns: usize, width: usize) {
-		assert!(columns <= width, "a line of the names of this list is wider than the screen of the help");
+	const fn fits(&self, columns: usize) {
+		assert!(columns <= self.width, "a line of the names of this list is wider than the screen of the help");
 	}
 
 	/// The columns a byte takes: one, or none where it carries on the character in front of it
 	const fn column(byte: u8) -> usize {
 		if byte & 0b1100_0000 == 0b1000_0000 { 0 } else { 1 }
+	}
+
+	/// The columns a text takes
+	const fn columns(text: &str) -> usize {
+		let (text, mut columns, mut byte) = (text.as_bytes(), 0, 0);
+
+		while byte < text.len() {
+			columns += Self::column(text[byte]);
+			byte += 1;
+		}
+
+		columns
 	}
 }

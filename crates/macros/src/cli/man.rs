@@ -90,15 +90,18 @@ use crate::cli::source::{Docs, Mark, Part, Text, Values};
 const MANUAL: &str = "User Commands";
 
 /// What a command starts with in examples
-const PROMPT: &str = "$ ";
+const PROMPT: &str = r#"\fB$\fR "#;
 /// What the start of the line is if the example command is too long and wraps into the next line
-const _PROMPT_CONTINUATION: &str = "  ";
+const PROMPT_CONTINUATION: &str = "  ";
+/// Each example starts with the comment
+const EXAMPLE_COMMENT: &str = "# ";
 
 /// ROFF commands alias
 const TITLE_HEADING: &str = ".TH";
 const SECTION_HEADING: &str = ".SH";
 const PARAGRAPH: &str = ".PP\n";
 const TAGGED_PARAGRAPH: &str = ".TP 4\n";
+const TAGGED_PARAGRAPH_FLAT: &str = ".TP 0\n";
 const INDENT_START: &str = ".RS 4\n";
 const INDENT_END: &str = ".RE\n";
 const BREAK: &str = ".br";
@@ -285,7 +288,7 @@ impl<'a> Man<'a> {
 	// Adding synopsis
 	fn synopsis(&mut self) {
 		self.page.push_str(&format!("{SECTION_HEADING} SYNOPSIS\n{NO_FILL}"));
-		for text in self.docs.synopsis.iter() {
+		for text in &self.docs.synopsis {
 			self.parse_insert(text);
 			self.page.push('\n');
 		}
@@ -308,14 +311,14 @@ impl<'a> Man<'a> {
 	// Adding options
 	fn options(&mut self) {
 		self.page.push_str(&format!("{SECTION_HEADING} OPTIONS\n"));
-		for option in self.docs.options.iter() {
+		for option in &self.docs.options {
 			// long flags
 			self.page.push_str(&format!("{TAGGED_PARAGRAPH}{FMT_BOLD}"));
 			self.escape_insert("--");
 			self.escape_insert(&option.long);
 
 			// short flags
-			for short in option.shorts.iter() {
+			for short in &option.shorts {
 				self.page.push_str(&format!("{FMT_DEFAULT}, {FMT_BOLD}"));
 				self.escape_insert("-");
 				self.page.push_str(short);
@@ -395,7 +398,7 @@ impl<'a> Man<'a> {
 	// Adding environment
 	fn environment(&mut self) {
 		self.page.push_str(&format!("{SECTION_HEADING} ENVIRONMENT\n"));
-		for env in self.docs.environment.iter() {
+		for env in &self.docs.environment {
 			self.page.push_str(&format!("{TAGGED_PARAGRAPH}{FMT_BOLD}"));
 			self.parse_insert(&env.name);
 			self.page.push_str(&format!("{FMT_DEFAULT}\n{NO_FILL}"));
@@ -417,7 +420,23 @@ impl<'a> Man<'a> {
 	// Adding examples
 	fn examples(&mut self) {
 		self.page.push_str(&format!("{SECTION_HEADING} EXAMPLES\n"));
-		// TODO
+		for example in &self.docs.examples {
+			self.page.push_str(&format!("{TAGGED_PARAGRAPH_FLAT}{EXAMPLE_COMMENT}"));
+			self.parse_insert(&example.comment);
+			self.page.push_str(&format!("\n{NO_FILL}"));
+			for command in &example.commands {
+				let mut lines = command.iter().peekable();
+				self.page.push_str(PROMPT);
+				while let Some(line) = lines.next() {
+					self.parse_insert(line);
+					if lines.peek().is_some() {
+						self.page.push_str(&format!("\n{PROMPT_CONTINUATION}"));
+					}
+				}
+				self.page.push('\n');
+			}
+			self.page.push_str(FILL);
+		}
 	}
 }
 
@@ -573,7 +592,7 @@ mod tests {
 				"Example:\n",
 				".RS 4\n",
 				".nf\n",
-				"$ cfonts \\-\\-version\n",
+				"\\fB$\\fR cfonts \\-\\-version\n",
 				".fi\n",
 				".RE\n",
 				".RE\n",
@@ -712,7 +731,9 @@ mod tests {
 		man.options();
 
 		assert!(
-			man.page.contains(".PP\nExample:\n.RS 4\n.nf\n$ echo \\(gadate\\(ga | cfonts \\-\\-align left \\e\n.fi\n.RE\n"),
+			man
+				.page
+				.contains(".PP\nExample:\n.RS 4\n.nf\n\\fB$\\fR echo \\(gadate\\(ga | cfonts \\-\\-align left \\e\n.fi\n.RE\n"),
 			"{}",
 			man.page
 		);
@@ -745,8 +766,8 @@ mod tests {
 				"Examples:\n",
 				".RS 4\n",
 				".nf\n",
-				"$ cfonts hello \\-\\-align center\n",
-				"$ cfonts hi \\-\\-align right\n",
+				"\\fB$\\fR cfonts hello \\-\\-align center\n",
+				"\\fB$\\fR cfonts hi \\-\\-align right\n",
 				".fi\n",
 				".RE\n",
 				".RE\n",
@@ -911,5 +932,111 @@ mod tests {
 		man.environment();
 
 		assert!(man.page.contains(".nf\n\\&.cfonts is read first\n\\&.config after it\n.fi\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn examples_list_a_group_from_its_comment_to_its_one_command() {
+		let mut docs = Docs::fixture();
+		docs.examples.truncate(1);
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.examples();
+
+		assert_eq!(man.page, ".SH EXAMPLES\n.TP 0\n# the default font\n.nf\n\\fB$\\fR cfonts hello\n.fi\n");
+	}
+
+	#[test]
+	fn examples_list_a_group_from_its_comment_to_its_last_command() {
+		let mut docs = Docs::fixture();
+		docs.examples.remove(0);
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.examples();
+
+		assert_eq!(
+			man.page,
+			concat!(
+				".SH EXAMPLES\n",
+				".TP 0\n",
+				"# two blocks\n",
+				".nf\n",
+				"\\fB$\\fR cfonts a \\e\n",
+				"  \\-\\-next b\n",
+				"\\fB$\\fR cfonts \\-\\-demo\n",
+				".fi\n",
+			)
+		);
+	}
+
+	#[test]
+	fn examples_write_one_entry_per_group_in_the_order_of_the_docs() {
+		let mut man =
+			Man { docs: &Docs::fixture(), page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.examples();
+
+		let entries: Vec<&str> = man.page.split(".TP 0\n").collect();
+
+		assert_eq!(entries.len(), 3, "{}", man.page);
+		assert_eq!(entries[0], ".SH EXAMPLES\n");
+		assert!(entries[1].starts_with("# the default font\n"), "{}", entries[1]);
+		assert!(entries[2].starts_with("# two blocks\n"), "{}", entries[2]);
+		for entry in &entries[1..] {
+			assert!(entry.ends_with(".fi\n"), "{entry}");
+		}
+	}
+
+	#[test]
+	fn examples_write_a_comment_with_its_marks() {
+		let mut docs = Docs::fixture();
+		docs.examples[0].comment =
+			Text::read("`tiny` is *one* font, _block_ another", Marks::All, 0).expect("the markers close");
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.examples();
+
+		assert!(
+			man.page.contains(".TP 0\n# \\fBtiny\\fR is \\fBone\\fR font, \\fIblock\\fR another\n.nf\n"),
+			"{}",
+			man.page
+		);
+	}
+
+	#[test]
+	fn examples_write_a_command_as_typed_behind_the_prompt() {
+		let mut docs = Docs::fixture();
+		docs.examples[0].commands = vec![vec![
+			Text::read(r"echo `date` | cfonts --align left \", Marks::None, 0).expect("a command reads no marker"),
+		]];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.examples();
+
+		assert!(
+			man.page.contains(".nf\n\\fB$\\fR echo \\(gadate\\(ga | cfonts \\-\\-align left \\e\n.fi\n"),
+			"{}",
+			man.page
+		);
+	}
+
+	#[test]
+	fn examples_set_the_continuation_lines_of_a_command_two_columns_in() {
+		let none = |source: &str| Text::read(source, Marks::None, 0).expect("a command reads no marker");
+		let mut docs = Docs::fixture();
+		docs.examples[0].commands = vec![vec![none("cat notes.txt |"), none("sort |"), none("cfonts")]];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.examples();
+
+		assert!(man.page.contains(".nf\n\\fB$\\fR cat notes.txt |\n  sort |\n  cfonts\n.fi\n"), "{}", man.page);
+	}
+
+	#[test]
+	fn examples_start_every_command_of_a_group_on_a_new_line() {
+		let none = |source: &str| Text::read(source, Marks::None, 0).expect("a command reads no marker");
+		let mut docs = Docs::fixture();
+		docs.examples[0].commands = vec![vec![none("cfonts one")], vec![none("cfonts two")], vec![none("cfonts three")]];
+		let mut man = Man { docs: &docs, page: String::new(), bold: 0, italic: 0, style: Style::Roman, slots: Vec::new() };
+		man.examples();
+
+		assert!(
+			man.page.contains(".nf\n\\fB$\\fR cfonts one\n\\fB$\\fR cfonts two\n\\fB$\\fR cfonts three\n.fi\n"),
+			"{}",
+			man.page
+		);
 	}
 }
