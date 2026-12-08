@@ -8,23 +8,22 @@ publish = false
 [workspace]
 
 [dependencies]
-cfonts = {
-	path = "../..",
-	default-features = false,
-	features = ["dioxus"],
-}
+gloo-timers = { version = "0.4", features = ["futures"] }
+
+[dependencies.cfonts]
+path = "../.."
+default-features = false
+features = ["dioxus"]
 
 # hooks hold the page state, mounted hands the controls over so the page can set their custom validity
-dioxus = {
-	version = "0.7",
-	default-features = false,
-	features = ["launch", "hooks", "mounted"],
-}
-gloo-timers = { version = "0.3", features = ["futures"] }
-web-sys = {
-	version = "0.3",
-	features = ["Element", "Event", "HtmlInputElement", "HtmlSelectElement", "MediaQueryList", "Window", "console"],
-}
+[dependencies.dioxus]
+version = "0.7"
+default-features = false
+features = ["launch", "hooks", "mounted"]
+
+[dependencies.web-sys]
+version = "0.3"
+features = ["Element", "Event", "HtmlInputElement", "HtmlSelectElement", "MediaQueryList", "Window", "console"]
 
 [features]
 default = ["web"]

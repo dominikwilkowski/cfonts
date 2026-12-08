@@ -15,10 +15,11 @@
 
 use std::{env, io};
 
-use cfonts::{BrowserTarget, BrowserHost, Cfonts, Color, Font, GradientOption, Host, Options, RenderOverrides};
+use cfonts::{BrowserHost, BrowserTarget, Cfonts, Color, Font, GradientOption, Host, Options, RenderOverrides};
 use tokio::net::TcpListener;
 use topcoat::{
 	Result,
+	context::Cx,
 	router::{module_router, page},
 	view::{Unescaped, View, component, view},
 };
@@ -30,7 +31,7 @@ use topcoat::{
 ///
 /// Candy rolls a fresh pick per request through the host, a seed in the overrides pins the picks
 #[component]
-pub async fn cfonts_topcoat(options: &Options, #[default] overrides: RenderOverrides) -> Result<impl View> {
+pub async fn cfonts_topcoat(cx: &Cx, options: &Options, #[default] overrides: RenderOverrides) -> Result<impl View> {
 	let rendered = BrowserHost::from_overrides(overrides).render(&BrowserTarget, options);
 
 	Ok(view! { (Unescaped::new_unchecked(rendered.text)) })
@@ -38,7 +39,7 @@ pub async fn cfonts_topcoat(options: &Options, #[default] overrides: RenderOverr
 
 /// The page at `/`: one banner the page sizes and one the overrides wrap at forty columns
 #[page]
-async fn home() -> Result<impl View> {
+async fn home(cx: &Cx) -> Result<impl View> {
 	let banner: Options = Cfonts::text("topcoat")
 		.font(Font::Block)
 		.colors(GradientOption::TwoStop { start: Color::RED, end: Color::BLUE })

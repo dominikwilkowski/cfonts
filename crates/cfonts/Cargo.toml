@@ -40,7 +40,7 @@ js-sys = { version = "0.3", optional = true }
 web-sys = { version = "0.3", optional = true, features = ["console"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Console"] }
 windows-version = "0.101"
 
 [dev-dependencies]
@@ -51,7 +51,7 @@ tachys = { version = "0.2", default-features = false, features = ["ssr"] }
 temp-env = "0.3"
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Security"] }
+windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem", "Win32_Security"] }
 
 [features]
 dioxus = ["dep:dioxus", "web"]

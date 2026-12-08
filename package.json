@@ -50,14 +50,14 @@
 	},
 	"dependencies": {},
 	"devDependencies": {
-		"@playwright/test": "^1.64.1",
-		"@types/node": "^22.20.5",
-		"oxfmt": "^0.74.0",
-		"oxlint": "^1.89.0",
-		"oxlint-tsgolint": "^7.0.2005",
+		"@playwright/test": "^1.65.2",
+		"@types/node": "^22.20.7",
+		"oxfmt": "^0.81.0",
+		"oxlint": "^1.96.0",
+		"oxlint-tsgolint": "^7.0.2009",
 		"typescript": "^7.0.2",
-		"vite": "^8.3.5",
-		"wasm-pack": "^0.15.0"
+		"vite": "^8.4.1",
+		"wasm-pack": "^0.15.1"
 	},
 	"keywords": [
 		"font",

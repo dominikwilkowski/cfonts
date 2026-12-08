@@ -6,6 +6,7 @@ use std::{
 	env, fs,
 	path::PathBuf,
 	process::{self, Command},
+	sync::OnceLock,
 };
 
 /// The rounds of the measured run
@@ -17,7 +18,7 @@ const THREADS: i64 = 4;
 /// The size the fixture's realloc grows its block to
 const GROWN: i64 = 1 << 20;
 
-/// The library as cargo builds it for the tests, next to the test binary
+/// The file name of the library
 const LIBRARY: &str =
 	if cfg!(target_os = "macos") { "libcfonts_perf_interpose.dylib" } else { "libcfonts_perf_interpose.so" };
 
@@ -27,16 +28,34 @@ const INJECT: &str = if cfg!(target_os = "macos") { "DYLD_INSERT_LIBRARIES" } el
 /// The variable that names the file for the counters
 const OUT: &str = "CFONTS_PERF_INTERPOSE_OUT";
 
-/// The library next to the test binary, or a panic that says how to get it
+/// The library, at the path cargo reports for it
+///
+/// Cargo builds the library with the tests and keeps it in a directory of its own choosing,
+/// so the tests ask cargo to build it once more, which compiles nothing, and read the path from its build messages
 fn library() -> PathBuf {
-	let library = env::current_exe().expect("the test binary knows its own path").with_file_name(LIBRARY);
-	assert!(
-		library.is_file(),
-		"{} is missing, cargo builds it with the tests, run `cargo test` again",
-		library.display()
-	);
+	static PATH: OnceLock<PathBuf> = OnceLock::new();
 
-	library
+	PATH
+		.get_or_init(|| {
+			let build = Command::new(env!("CARGO"))
+				.args(["build", "--locked", "--lib", "--message-format=json"])
+				.current_dir(env!("CARGO_MANIFEST_DIR"))
+				.output()
+				.expect("cargo should start");
+			assert!(build.status.success(), "cargo could not build the library: {}", String::from_utf8_lossy(&build.stderr));
+
+			// every path in the messages is a JSON string, so it stands between two double quotes
+			let messages = String::from_utf8_lossy(&build.stdout);
+			let library = messages
+				.split('"')
+				.find(|piece| piece.ends_with(LIBRARY))
+				.map(PathBuf::from)
+				.unwrap_or_else(|| panic!("cargo built the library and named no {LIBRARY} in its messages"));
+			assert!(library.is_file(), "cargo names {} and it is missing", library.display());
+
+			library
+		})
+		.clone()
 }
 
 /// The fixture for some rounds under the library

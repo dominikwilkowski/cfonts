@@ -10,9 +10,10 @@
 use std::fmt::{self, Display};
 
 use cfonts::{
-	Align, Background, Cfonts, TerminalTarget, Color, ColorLevel, ColorOverride, Font, GradientOption, Options, RenderOverrides,
-	Rendered, TransitionStops, render_with,
+	Align, Background, Cfonts, Color, ColorLevel, ColorOverride, Font, GradientOption, Options, RenderOverrides,
+	Rendered, TerminalTarget, TransitionStops, render_with,
 };
+
 use cfonts_v3::{
 	Align as V3Align, BgColors, Colors, Fonts, Options as V3Options, Rgb as V3Rgb,
 	render::{RenderedString, render as v3_render},

@@ -204,7 +204,7 @@ fn split<'a>(readme: &'a str, block: &str) -> Result<(&'a str, &'a str, &'a str)
 /// When and where a block ran: the date, the operating system and architecture, the CPU and the rustc that built v4
 fn stamp() -> String {
 	let system = System::new_with_specifics(RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing()));
-	let cpu = system.cpus().first().map_or("unknown CPU", |cpu| cpu.brand());
+	let cpu = system.as_ref().ok().and_then(|system| system.cpus().first()).map_or("unknown CPU", |cpu| cpu.brand());
 
 	format!("Ran {} on {OS} {ARCH}, {cpu}, {}", first_line("date", &["+%Y-%m-%d"]), first_line("rustc", &["--version"]))
 }
