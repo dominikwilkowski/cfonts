@@ -9,8 +9,8 @@ use cfonts_macros::All;
 
 /// Every option of the cfonts command line
 ///
-/// Public because [`ParseError`](crate::cli::ParseError) names the option a
-/// problem belongs to, everything the parser does with an option is internal
+/// Public because [`ParseError`] names the option a problem belongs to,
+/// everything the parser does with an option is internal
 ///
 /// The words of every option, its flags and whether it takes a value are written in `cli/docs.rs`,
 /// which is where `parse`, `help` and the `Display` of an option come from
