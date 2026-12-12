@@ -11,14 +11,6 @@ use cfonts_macros::All;
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::wasm_bindgen;
 
-/// Hue in degrees, saturation and value in percent
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Hsv(pub f64, pub f64, pub f64);
-
-/// Hue in radians, saturation and value in percent
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Rsv(pub f64, pub f64, pub f64);
-
 impl Rgb {
 	/// This color in HSV space
 	pub(crate) fn to_hsv(self) -> Hsv {
@@ -48,6 +40,10 @@ impl Rgb {
 		Hsv(h, s, v)
 	}
 }
+
+/// Hue in degrees, saturation and value in percent
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Hsv(pub f64, pub f64, pub f64);
 
 impl Hsv {
 	/// This color in RGB space
@@ -81,6 +77,10 @@ impl Hsv {
 		Rsv((h * PI) / 180.0, s, v)
 	}
 }
+
+/// Hue in radians, saturation and value in percent
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Rsv(pub f64, pub f64, pub f64);
 
 impl Rsv {
 	/// This color with its hue in degrees, rounded to twelve decimals

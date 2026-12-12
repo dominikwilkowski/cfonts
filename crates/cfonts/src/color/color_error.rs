@@ -66,7 +66,7 @@ impl Display for ColorError {
 			Self::MixedDelimiters => {
 				write!(
 					f,
-					"A color value uses one kind of delimiter, commas for a list, a dash for a gradient or colons for a transition"
+					"A color value uses one kind of delimiter, a comma for a list, a dash for a gradient or a colon for a transition"
 				)
 			}
 			Self::EmptySegment => write!(f, "Every comma, dash or colon needs a color on both sides"),
@@ -89,5 +89,24 @@ mod tests {
 	fn the_carried_attributes_reach_the_message() {
 		assert!(ColorError::TwoStopCount(3).to_string().contains('3'));
 		assert!(ColorError::PresetNotAlone(GradientPreset::Bisexual).to_string().contains("bisexual"));
+	}
+
+	#[test]
+	fn display_prints_relevant_infos() {
+		assert!(ColorError::HexLength(5).to_string().contains("holds 5"));
+		assert!(ColorError::HexCharacter.to_string().contains("0-9 and A-F"));
+		assert!(ColorError::TransitionStops(666).to_string().contains("holds 666"));
+		assert!(ColorError::UnknownColor.to_string().contains("A color is"));
+		assert!(ColorError::NotAGradientStop.to_string().contains("A gradient stop is"));
+		let error = ColorError::MixedDelimiters.to_string();
+		assert!(error.contains("comma") && error.contains("colon") && error.contains("dash"));
+		assert!(ColorError::EmptySegment.to_string().contains("needs a color"));
+		assert!(ColorError::TwoStopCount(42).to_string().contains("holds 42"));
+		assert!(
+			ColorError::PresetNotAlone(GradientPreset::Genderfluid)
+				.to_string()
+				.contains("genderfluid cannot join a list or a gradient")
+		);
+		assert!(ColorError::BackgroundList.to_string().contains("not a list"));
 	}
 }
