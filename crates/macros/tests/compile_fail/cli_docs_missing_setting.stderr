@@ -1,0 +1,97 @@
+error: cli_docs!: set `name`
+  --> tests/compile_fail/cli_docs_missing_setting.rs:3:1
+   |
+ 3 | / cli_docs! {
+ 4 | |     tagline: "A command line for the test",
+ 5 | |     synopsis: ["*fixture* <_text_>"],
+ 6 | |     description: ["Use `--next` to start another block"],
+...  |
+15 | |     examples: {},
+16 | | }
+   | |_^
+   |
+   = note: this error originates in the macro `cli_docs` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: cli_docs!: set `tagline`
+  --> tests/compile_fail/cli_docs_missing_setting.rs:18:1
+   |
+18 | / cli_docs! {
+19 | |     name: "fixture",
+20 | |     synopsis: ["*fixture* <_text_>"],
+21 | |     description: ["Use `--next` to start another block"],
+...  |
+30 | |     examples: {},
+31 | | }
+   | |_^
+   |
+   = note: this error originates in the macro `cli_docs` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: cli_docs!: set `synopsis`
+  --> tests/compile_fail/cli_docs_missing_setting.rs:33:1
+   |
+33 | / cli_docs! {
+34 | |     name: "fixture",
+35 | |     tagline: "A command line for the test",
+36 | |     description: ["Use `--next` to start another block"],
+...  |
+45 | |     examples: {},
+46 | | }
+   | |_^
+   |
+   = note: this error originates in the macro `cli_docs` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: cli_docs!: set `description`
+  --> tests/compile_fail/cli_docs_missing_setting.rs:48:1
+   |
+48 | / cli_docs! {
+49 | |     name: "fixture",
+50 | |     tagline: "A command line for the test",
+51 | |     synopsis: ["*fixture* <_text_>"],
+...  |
+60 | |     examples: {},
+61 | | }
+   | |_^
+   |
+   = note: this error originates in the macro `cli_docs` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: cli_docs!: set `options`
+  --> tests/compile_fail/cli_docs_missing_setting.rs:63:1
+   |
+63 | / cli_docs! {
+64 | |     name: "fixture",
+65 | |     tagline: "A command line for the test",
+66 | |     synopsis: ["*fixture* <_text_>"],
+...  |
+69 | |     examples: {},
+70 | | }
+   | |_^
+   |
+   = note: this error originates in the macro `cli_docs` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: cli_docs!: set `environment`
+  --> tests/compile_fail/cli_docs_missing_setting.rs:72:1
+   |
+72 | / cli_docs! {
+73 | |     name: "fixture",
+74 | |     tagline: "A command line for the test",
+75 | |     synopsis: ["*fixture* <_text_>"],
+...  |
+84 | |     examples: {},
+85 | | }
+   | |_^
+   |
+   = note: this error originates in the macro `cli_docs` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: cli_docs!: set `examples`
+   --> tests/compile_fail/cli_docs_missing_setting.rs:87:1
+    |
+ 87 | / cli_docs! {
+ 88 | |     name: "fixture",
+ 89 | |     tagline: "A command line for the test",
+ 90 | |     synopsis: ["*fixture* <_text_>"],
+...   |
+ 99 | |     environment: {},
+100 | | }
+    | |_^
+    |
+    = note: this error originates in the macro `cli_docs` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,5 @@
+error: cli_docs!: expected a string such as "hello", found `default_font`
+  --> tests/compile_fail/cli_docs_comment_that_is_no_string.rs:17:3
+   |
+17 |         default_font => ["fixture hello"],
+   |         ^^^^^^^^^^^^

@@ -1,0 +1,5 @@
+error: cli_docs!: expected a list of lines such as `["…", …]`
+  --> tests/compile_fail/cli_docs_lines_of_a_command_outside_brackets.rs:17:20
+   |
+17 |         "two blocks" => [(r"fixture a \", "--next b")],
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

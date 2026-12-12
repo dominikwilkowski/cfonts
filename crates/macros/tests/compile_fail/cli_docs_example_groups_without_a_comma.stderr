@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between groups of examples, found `"another font"`
+  --> tests/compile_fail/cli_docs_example_groups_without_a_comma.rs:18:3
+   |
+18 |         "another font" => ["fixture hello --font tiny"],
+   |         ^^^^^^^^^^^^^^

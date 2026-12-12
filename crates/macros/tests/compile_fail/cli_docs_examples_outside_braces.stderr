@@ -1,0 +1,5 @@
+error: cli_docs!: expected the examples as `{ "comment" => ["command", …], … }`
+  --> tests/compile_fail/cli_docs_examples_outside_braces.rs:16:12
+   |
+16 |     examples: [],
+   |               ^^

@@ -1,0 +1,5 @@
+error: cli_docs!: expected a string such as "hello", found `Override`
+  --> tests/compile_fail/cli_docs_variable_line_that_is_no_string.rs:16:21
+   |
+16 |         "FORCE_COLOR" => [Override],
+   |                           ^^^^^^^^

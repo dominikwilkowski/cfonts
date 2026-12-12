@@ -1,0 +1,5 @@
+error: cli_docs!: a command over several lines is not written under an option, it goes into the `examples` of the docs
+  --> tests/compile_fail/cli_docs_option_example_over_two_lines.rs:12:15
+   |
+12 |             examples: [[r"fixture hello \", "--align center"]],
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

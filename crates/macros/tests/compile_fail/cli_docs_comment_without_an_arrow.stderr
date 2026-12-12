@@ -1,0 +1,5 @@
+error: cli_docs!: expected `=` and `>` between a note and its commands, found `:`
+  --> tests/compile_fail/cli_docs_comment_without_an_arrow.rs:17:21
+   |
+17 |         "the default font": ["fixture hello"],
+   |                           ^

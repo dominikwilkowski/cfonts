@@ -1,0 +1,5 @@
+error: cli_docs!: expected a string such as "hello", found `fixture`
+ --> tests/compile_fail/cli_docs_tagline_that_is_no_string.rs:5:11
+  |
+5 |     tagline: fixture,
+  |              ^^^^^^^

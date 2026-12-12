@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between variables, found `"NO_COLOR"`
+  --> tests/compile_fail/cli_docs_variables_without_a_comma.rs:17:3
+   |
+17 |         "NO_COLOR" => ["A nonempty value disables colors"],
+   |         ^^^^^^^^^^

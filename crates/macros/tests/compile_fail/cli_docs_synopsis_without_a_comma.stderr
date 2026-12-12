@@ -1,0 +1,5 @@
+error: cli_docs!: expected `,` between lines, found `"*fixture* *--help*"`
+ --> tests/compile_fail/cli_docs_synopsis_without_a_comma.rs:6:34
+  |
+6 |     synopsis: ["*fixture* <_text_>" "*fixture* *--help*"],
+  |                                     ^^^^^^^^^^^^^^^^^^^^

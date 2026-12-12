@@ -1,0 +1,5 @@
+error: cli_docs!: expected `=` and `>` between a variable and its lines, found `:`
+  --> tests/compile_fail/cli_docs_variable_without_an_arrow.rs:16:16
+   |
+16 |         "FORCE_COLOR": ["Override `NO_COLOR`"],
+   |                      ^

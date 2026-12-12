@@ -1,0 +1,5 @@
+error: cli_docs!: the variant of an option is not written with its path, name it alone such as `Align`
+ --> tests/compile_fail/cli_docs_option_variant_with_its_path.rs:9:3
+  |
+9 |         Args::Align => {
+  |         ^^^^

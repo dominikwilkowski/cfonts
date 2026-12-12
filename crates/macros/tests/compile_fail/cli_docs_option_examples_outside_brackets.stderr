@@ -1,0 +1,5 @@
+error: cli_docs!: expected the commands that use the option as `["command", …]`
+  --> tests/compile_fail/cli_docs_option_examples_outside_brackets.rs:12:14
+   |
+12 |             examples: "fixture hello --align center",
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
